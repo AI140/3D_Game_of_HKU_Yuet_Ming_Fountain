@@ -48,7 +48,10 @@ public class CatGameCamera : MonoBehaviour
 
     [Header("Intro (panorama → chase)")]
     public bool playIntroOnStart = true;
-    public float introHoldSeconds = 1.8f;
+    [Tooltip("If true, hold the establishing shot until GameManager calls BeginIntro().")]
+    public bool waitForExternalStart = true;
+    [Tooltip("Extra pause on the wide shot before flying in. Keep 0 so START flies immediately.")]
+    public float introHoldSeconds = 0f;
     public float introFlySeconds = 3.5f;
     [Tooltip("Look-down angle for the opening fountain shot.")]
     public float introPitch = 30f;
@@ -91,6 +94,7 @@ public class CatGameCamera : MonoBehaviour
     {
         ResolveTarget();
         InitOrbitFromTarget();
+        CacheCat();
 
         if (!playIntroOnStart || target == null)
         {
@@ -98,8 +102,23 @@ public class CatGameCamera : MonoBehaviour
             return;
         }
 
+        // Hold the wide fountain shot until the title screen Start button.
+        PrepareEstablishingShot();
+        if (_cat != null)
+            _cat.inputEnabled = false;
+
+        if (!waitForExternalStart)
+            BeginIntro();
+    }
+
+    /// <summary>Park the camera on the opening fountain framing without flying in yet.</summary>
+    public void PrepareEstablishingShot()
+    {
+        ResolveTarget();
+        InitOrbitFromTarget();
+        CacheCat();
+
         _introStartLook = ResolveIntroLookPoint();
-        // Build a centered establishing shot on the look target's X axis (south side).
         float dist = Mathf.Max(1f, introDistance);
         float pitch = Mathf.Clamp(introPitch, 5f, 80f);
         _introStartPos = _introStartLook + Quaternion.Euler(pitch, 0f, 0f) * (Vector3.back * dist);
@@ -110,12 +129,23 @@ public class CatGameCamera : MonoBehaviour
             Vector3.up);
         _introStartRot = transform.rotation;
         _introElapsed = 0f;
-        _introPlaying = true;
+        _introPlaying = false;
         _currentVelocity = Vector3.zero;
+    }
 
-        _cat = target.GetComponent<CatPlayerController>();
-        if (_cat == null)
-            _cat = target.GetComponentInParent<CatPlayerController>();
+    /// <summary>Start the panorama → chase intro (called after START).</summary>
+    public void BeginIntro()
+    {
+        ResolveTarget();
+        if (target == null)
+        {
+            FinishIntro(unlockControl: true);
+            return;
+        }
+
+        PrepareEstablishingShot();
+        _introElapsed = 0f;
+        _introPlaying = true;
         if (_cat != null)
             _cat.inputEnabled = false;
     }
@@ -126,6 +156,16 @@ public class CatGameCamera : MonoBehaviour
         if (target == null)
             return;
 
+        // Title screen: keep the establishing shot frozen.
+        if (waitForExternalStart && !_introPlaying &&
+            GameManager.Instance != null &&
+            GameManager.Instance.CurrentPhase == GameManager.Phase.Title)
+        {
+            transform.position = _introStartPos;
+            transform.rotation = _introStartRot;
+            return;
+        }
+
         if (_introPlaying)
         {
             UpdateIntro();
@@ -134,6 +174,15 @@ public class CatGameCamera : MonoBehaviour
 
         UpdateOrbitInput();
         UpdateChase();
+    }
+
+    void CacheCat()
+    {
+        if (target == null)
+            return;
+        _cat = target.GetComponent<CatPlayerController>();
+        if (_cat == null)
+            _cat = target.GetComponentInParent<CatPlayerController>();
     }
 
     void UpdateOrbitInput()

@@ -4,7 +4,7 @@ using UnityEngine;
 /// Dual-stick style on keyboard:
 /// WASD = move relative to the camera (cat turns to face move dir).
 /// Arrow keys = orbit camera (handled by CatGameCamera).
-/// Space = Hit (Hit_F).
+/// Space = collect findable item when prompted; otherwise Hit (Hit_F).
 /// </summary>
 [RequireComponent(typeof(Animator))]
 public class CatPlayerController : MonoBehaviour
@@ -161,7 +161,14 @@ public class CatPlayerController : MonoBehaviour
             _animator.SetFloat(moveParam, moving ? 1f : 0f);
 
             if (!inAction && Input.GetKeyDown(KeyCode.Space))
-                FireAction(caressParam, caressForce);
+            {
+                // Scavenger collect takes priority when a prompt is showing.
+                bool collected = GameManager.Instance != null &&
+                                 GameManager.Instance.TryHandleSpaceCollect();
+                if (!collected &&
+                    (GameManager.Instance == null || !GameManager.Instance.ShouldSuppressFreeHit()))
+                    FireAction(caressParam, caressForce);
+            }
 
             if (inAction && _pendingForce > 0f)
                 TryApplyImpulse();
@@ -241,9 +248,19 @@ public class CatPlayerController : MonoBehaviour
 
     void FireAction(string trigger, float force)
     {
+        if (_animator == null)
+            return;
         _animator.SetTrigger(trigger);
         _impulseSent = false;
         _pendingForce = force;
+    }
+
+    /// <summary>Played when the player collects a scavenger item with Space.</summary>
+    public void PlayCollectReaction()
+    {
+        if (_animator == null)
+            return;
+        FireAction(caressParam, caressForce);
     }
 
     static bool HasMoveKey()

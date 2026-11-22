@@ -568,6 +568,79 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!1 &708084109
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 7
+  m_Component:
+  - component: {fileID: 708084112}
+  - component: {fileID: 708084111}
+  - component: {fileID: 708084110}
+  m_Layer: 0
+  m_HasEditorInfo: 1
+  m_Name: GameManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &708084110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 708084109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4eb9be75a83ad4b5c8297e1daaee659f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  titleText: Meow's Fountain Scavenger
+  descriptionTemplate: 'You are a curious Tuxedo Cat visiting HKU Chong Yuet Ming
+    Fountain.
+
+    Find {0} hidden item(s) within 5 minutes.'
+--- !u!114 &708084111
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 708084109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30575efd3a1f8423ab75801c26179e77, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  timeLimitSeconds: 300
+  collectRadius: 1.5
+  requiredItemCountOverride: 0
+  occlusionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  gameCamera: {fileID: 963194229}
+  player: {fileID: 2122935080}
+  hud: {fileID: 708084110}
+  visibilityCamera: {fileID: 963194227}
+--- !u!4 &708084112
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 708084109}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &750519813
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -877,8 +950,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 963194225}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.25881907, y: 0, z: 0, w: 0.9659259}
-  m_LocalPosition: {x: -0.00000017484554, y: 7.53, z: -12.990381}
+  m_LocalRotation: {x: 0.14973754, y: 0, z: 0, w: 0.9887258}
+  m_LocalPosition: {x: 0, y: 2.1800025, z: -13}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -908,8 +981,16 @@ MonoBehaviour:
   maxPitch: 55
   followSpeed: 12
   lookSpeed: 16
+  collisionPadding: 0.35
+  minCollisionDistance: 0.4
+  probeRadius: 0.2
+  collisionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  cameraNearClip: 0.05
   playIntroOnStart: 1
-  introHoldSeconds: 1.8
+  waitForExternalStart: 1
+  introHoldSeconds: 0
   introFlySeconds: 3.5
   introPitch: 30
   introDistance: 15
@@ -1387,6 +1468,17 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -3724158223000124254, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
+--- !u!114 &2122935080 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+  m_PrefabInstance: {fileID: 674059833}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 044cf7836dc924b37ca6bc566a19885d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1001 &6378844202108081790
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1455,3 +1547,4 @@ SceneRoots:
   - {fileID: 1351076693}
   - {fileID: 750519813}
   - {fileID: 6378844202108081790}
+  - {fileID: 708084112}
