@@ -4,7 +4,7 @@ using UnityEngine;
 /// Dual-stick style on keyboard:
 /// WASD = move relative to the camera (cat turns to face move dir).
 /// Arrow keys = orbit camera (handled by CatGameCamera).
-/// Space = soft paw touch (Caress), Q = Attack, E = Scratching.
+/// Space = Hit (Hit_F).
 /// </summary>
 [RequireComponent(typeof(Animator))]
 public class CatPlayerController : MonoBehaviour
@@ -35,16 +35,12 @@ public class CatPlayerController : MonoBehaviour
     [Header("Animation")]
     public string moveParam = "MoveZ";
     public string caressParam = "Push";
-    public string attackParam = "Attack";
-    public string scratchParam = "Scratch";
     public string actionStateTag = "Action";
 
-    [Header("Action Interaction (Caress / Attack hit)")]
+    [Header("Action Interaction (Space / Hit)")]
     public float pushRange = 4f;
     public float pushRadius = 2.2f;
-    public float caressForce = 3f;
-    public float attackForce = 8f;
-    public float attackTorque = 1.5f;
+    public float caressForce = 5f;
     public LayerMask pushLayers = ~0;
     [Range(0.05f, 0.95f)]
     public float hitNormalizedTime = 0.2f;
@@ -54,6 +50,7 @@ public class CatPlayerController : MonoBehaviour
     public float walkPushUp = 1.2f;
 
     Animator _animator;
+    CatGameCamera _gameCamera;
     bool _impulseSent;
     float _pendingForce;
     float _verticalSpeed;
@@ -82,6 +79,7 @@ public class CatPlayerController : MonoBehaviour
         }
 
         FitCharacterControllerToMesh();
+        _gameCamera = FindObjectOfType<CatGameCamera>();
     }
 
     void FitCharacterControllerToMesh()
@@ -151,11 +149,7 @@ public class CatPlayerController : MonoBehaviour
             // Cancel action if player starts walking.
             inAction = false;
             if (_animator != null)
-            {
                 _animator.ResetTrigger(caressParam);
-                _animator.ResetTrigger(attackParam);
-                _animator.ResetTrigger(scratchParam);
-            }
         }
 
         bool moving = input.sqrMagnitude > 0.01f;
@@ -166,15 +160,8 @@ public class CatPlayerController : MonoBehaviour
         {
             _animator.SetFloat(moveParam, moving ? 1f : 0f);
 
-            if (!inAction)
-            {
-                if (Input.GetKeyDown(KeyCode.Space))
-                    FireAction(caressParam, caressForce);
-                else if (Input.GetKeyDown(KeyCode.Q))
-                    FireAction(attackParam, attackForce);
-                else if (Input.GetKeyDown(KeyCode.E))
-                    FireAction(scratchParam, 0f);
-            }
+            if (!inAction && Input.GetKeyDown(KeyCode.Space))
+                FireAction(caressParam, caressForce);
 
             if (inAction && _pendingForce > 0f)
                 TryApplyImpulse();
@@ -195,11 +182,17 @@ public class CatPlayerController : MonoBehaviour
             return;
         }
 
+        // Face move direction; while orbiting, keep turn a bit snappier so WASD+arrows don't lag-fight.
+        float turn = turnSpeed;
+        if (_gameCamera != null && _gameCamera.allowOrbitInput &&
+            (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)))
+            turn = Mathf.Max(turnSpeed, 420f);
+
         Quaternion targetRot = Quaternion.LookRotation(worldDir, Vector3.up);
         transform.rotation = Quaternion.RotateTowards(
             transform.rotation,
             targetRot,
-            turnSpeed * Time.deltaTime);
+            turn * Time.deltaTime);
 
         MoveDelta(worldDir * (walkSpeed * Time.deltaTime));
     }
@@ -211,21 +204,33 @@ public class CatPlayerController : MonoBehaviour
 
         if (cameraRelative)
         {
-            Camera cam = Camera.main;
-            if (cam != null)
+            // Prefer orbit yaw (stable) over Camera.main transform, which wobbles with collision/smoothing.
+            if (_gameCamera == null)
+                _gameCamera = FindObjectOfType<CatGameCamera>();
+
+            if (_gameCamera != null)
             {
-                forward = cam.transform.forward;
-                right = cam.transform.right;
-                forward.y = 0f;
-                right.y = 0f;
-                if (forward.sqrMagnitude > 0.001f)
-                    forward.Normalize();
-                else
-                    forward = Vector3.forward;
-                if (right.sqrMagnitude > 0.001f)
-                    right.Normalize();
-                else
-                    right = Vector3.right;
+                forward = _gameCamera.PlanarForward;
+                right = _gameCamera.PlanarRight;
+            }
+            else
+            {
+                Camera cam = Camera.main;
+                if (cam != null)
+                {
+                    forward = cam.transform.forward;
+                    right = cam.transform.right;
+                    forward.y = 0f;
+                    right.y = 0f;
+                    if (forward.sqrMagnitude > 0.001f)
+                        forward.Normalize();
+                    else
+                        forward = Vector3.forward;
+                    if (right.sqrMagnitude > 0.001f)
+                        right.Normalize();
+                    else
+                        right = Vector3.right;
+                }
             }
         }
 
@@ -253,7 +258,6 @@ public class CatPlayerController : MonoBehaviour
     {
         if (characterController != null && characterController.enabled)
         {
-            Vector3 before = transform.position;
             Vector3 motion = delta;
             if (useGravity)
             {
@@ -265,12 +269,7 @@ public class CatPlayerController : MonoBehaviour
             }
 
             characterController.Move(motion);
-
-            Vector3 planar = transform.position - before;
-            planar.y = 0f;
-            if (planar.sqrMagnitude < 0.000001f && delta.sqrMagnitude > 0.000001f)
-                transform.position += delta;
-
+            // Do not force-teleport when CC is blocked — that fights collision and causes diagonal jitter.
             ClampToPlayableBounds();
         }
         else
@@ -381,9 +380,7 @@ public class CatPlayerController : MonoBehaviour
             pushLayers,
             QueryTriggerInteraction.Ignore);
 
-        bool isHardAttack = _pendingForce >= attackForce * 0.85f;
         Vector3 force = transform.forward * _pendingForce + Vector3.up * (_pendingForce * 0.2f);
-        bool hitProp = false;
 
         foreach (Collider hit in hits)
         {
@@ -393,16 +390,10 @@ public class CatPlayerController : MonoBehaviour
             KnockableProp prop = hit.GetComponentInParent<KnockableProp>();
             if (prop != null)
             {
-                hitProp = true;
-                if (isHardAttack)
-                    prop.KnockOver(transform.forward);
-                else
-                {
-                    Bounds b = hit.bounds;
-                    Vector3 tipPoint = hit.ClosestPoint(origin);
-                    tipPoint.y = b.min.y + b.size.y * 0.75f;
-                    prop.ReceiveHit(force, tipPoint, 1.2f);
-                }
+                Bounds b = hit.bounds;
+                Vector3 tipPoint = hit.ClosestPoint(origin);
+                tipPoint.y = b.min.y + b.size.y * 0.75f;
+                prop.ReceiveHit(force, tipPoint, 1.2f);
                 continue;
             }
 
@@ -411,33 +402,6 @@ public class CatPlayerController : MonoBehaviour
                 continue;
             body.AddForce(force, ForceMode.Impulse);
         }
-
-        // Fallback: Q must tip / shove the nearest bag even if the overlap sphere barely misses.
-        if (isHardAttack && !hitProp)
-        {
-            KnockableProp nearest = FindNearestKnockable(center, range + radius * 2f);
-            if (nearest != null)
-                nearest.KnockOver(transform.forward);
-        }
-    }
-
-    KnockableProp FindNearestKnockable(Vector3 from, float maxDist)
-    {
-        KnockableProp[] props = Object.FindObjectsOfType<KnockableProp>();
-        KnockableProp best = null;
-        float bestDist = maxDist;
-        foreach (KnockableProp prop in props)
-        {
-            if (prop == null)
-                continue;
-            float d = Vector3.Distance(from, prop.transform.position);
-            if (d < bestDist)
-            {
-                bestDist = d;
-                best = prop;
-            }
-        }
-        return best;
     }
 
     bool IsInActionState()

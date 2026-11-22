@@ -34,6 +34,18 @@ public class CatGameCamera : MonoBehaviour
     public float followSpeed = 12f;
     public float lookSpeed = 16f;
 
+    [Header("Wall Collision")]
+    [Tooltip("How far to keep the camera outside a hit surface (skin).")]
+    public float collisionPadding = 0.35f;
+    [Tooltip("Closest the camera may get to the look point when blocked.")]
+    public float minCollisionDistance = 0.35f;
+    [Tooltip("Extra probe rays around the orbit arm so thin / angled walls are not missed.")]
+    public float probeRadius = 0.2f;
+    [Tooltip("Layers the camera collides with (exclude the cat if it has its own layer).")]
+    public LayerMask collisionLayers = ~0;
+    [Tooltip("Lower near clip so the lens is less likely to slice into thin walls.")]
+    public float cameraNearClip = 0.05f;
+
     [Header("Intro (panorama → chase)")]
     public bool playIntroOnStart = true;
     public float introHoldSeconds = 1.8f;
@@ -49,6 +61,7 @@ public class CatGameCamera : MonoBehaviour
     float _orbitYaw;
     float _orbitPitch = 13f;
     bool _orbitInitialized;
+    float _smoothedFollowDistance = -1f;
 
     bool _introPlaying;
     float _introElapsed;
@@ -60,6 +73,19 @@ public class CatGameCamera : MonoBehaviour
     public bool IsIntroPlaying => _introPlaying;
     public float OrbitYaw => _orbitYaw;
     public float OrbitPitch => _orbitPitch;
+
+    /// <summary>Planar forward from orbit yaw (stable for WASD; ignores collision wobble).</summary>
+    public Vector3 PlanarForward
+    {
+        get
+        {
+            float y = _orbitYaw * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(y), 0f, Mathf.Cos(y));
+        }
+    }
+
+    /// <summary>Planar right from orbit yaw.</summary>
+    public Vector3 PlanarRight => Vector3.Cross(Vector3.up, PlanarForward).normalized;
 
     void Start()
     {
@@ -176,24 +202,29 @@ public class CatGameCamera : MonoBehaviour
 
     void UpdateChase()
     {
+        EnsureCameraNearClip();
+        Vector3 lookPoint = target.position + Vector3.up * lookHeight;
         Vector3 desiredPos = GetDesiredChasePosition();
+
+        float desiredDist = Vector3.Distance(lookPoint, desiredPos);
+        float currentDist = Vector3.Distance(lookPoint, transform.position);
+        // Pull in faster than we push out so walls stay covered without hard snap flicker.
+        float damp = desiredDist + 0.01f < currentDist
+            ? 1f / Mathf.Max(followSpeed * 2.5f, 0.01f)
+            : 1f / Mathf.Max(followSpeed, 0.01f);
 
         transform.position = Vector3.SmoothDamp(
             transform.position,
             desiredPos,
             ref _currentVelocity,
-            1f / Mathf.Max(followSpeed, 0.01f));
+            damp);
 
-        Vector3 lookPoint = target.position + Vector3.up * lookHeight;
         Vector3 toLook = lookPoint - transform.position;
         if (toLook.sqrMagnitude < 0.0001f)
             return;
 
-        Quaternion desiredRot = Quaternion.LookRotation(toLook, Vector3.up);
-        transform.rotation = Quaternion.Slerp(
-            transform.rotation,
-            desiredRot,
-            1f - Mathf.Exp(-lookSpeed * Time.deltaTime));
+        // Direct look-at avoids rotation lag fighting position follow (a common shake source).
+        transform.rotation = Quaternion.LookRotation(toLook.normalized, Vector3.up);
     }
 
     Vector3 GetDesiredChasePosition()
@@ -201,10 +232,109 @@ public class CatGameCamera : MonoBehaviour
         InitOrbitFromTarget();
         _orbitPitch = Mathf.Clamp(_orbitPitch, minPitch, maxPitch);
 
-        float dist = distance > 0.01f ? distance : Mathf.Max(0.01f, offset.magnitude);
+        float idealDist = distance > 0.01f ? distance : Mathf.Max(0.01f, offset.magnitude);
         Vector3 lookPoint = target.position + Vector3.up * lookHeight;
         Quaternion orbitRot = Quaternion.Euler(_orbitPitch, _orbitYaw, 0f);
-        return lookPoint + orbitRot * (Vector3.back * dist);
+        Vector3 direction = orbitRot * Vector3.back;
+        Vector3 ideal = lookPoint + direction * idealDist;
+
+        float blockedDist = ProbeBlockedDistance(lookPoint, ideal, idealDist);
+        float targetDist = Mathf.Min(idealDist, blockedDist);
+
+        if (_smoothedFollowDistance < 0f)
+            _smoothedFollowDistance = targetDist;
+
+        // Hysteresis: snap in toward walls, ease back out slowly to kill raycast flicker.
+        if (targetDist < _smoothedFollowDistance - 0.001f)
+            _smoothedFollowDistance = Mathf.Lerp(_smoothedFollowDistance, targetDist, 1f - Mathf.Exp(-28f * Time.deltaTime));
+        else
+            _smoothedFollowDistance = Mathf.MoveTowards(
+                _smoothedFollowDistance,
+                targetDist,
+                2.5f * Time.deltaTime);
+
+        return lookPoint + direction * _smoothedFollowDistance;
+    }
+
+    float ProbeBlockedDistance(Vector3 lookPoint, Vector3 desired, float idealDist)
+    {
+        Vector3 offsetFromLook = desired - lookPoint;
+        if (offsetFromLook.sqrMagnitude < 0.0001f)
+            return idealDist;
+
+        Vector3 direction = offsetFromLook.normalized;
+        float minDist = Mathf.Clamp(minCollisionDistance, 0.05f, idealDist);
+        float padding = Mathf.Max(0.05f, collisionPadding);
+        float probe = Mathf.Max(0.05f, probeRadius);
+
+        // Non-convex MeshColliders ignore SphereCast — use Raycasts.
+        Vector3 right = Vector3.Cross(direction, Vector3.up);
+        if (right.sqrMagnitude < 0.0001f)
+            right = Vector3.Cross(direction, Vector3.right);
+        right.Normalize();
+        Vector3 up = Vector3.Cross(right, direction).normalized;
+
+        Vector3[] origins =
+        {
+            lookPoint,
+            lookPoint + right * probe,
+            lookPoint - right * probe,
+            lookPoint + up * probe,
+            lookPoint - up * probe,
+        };
+
+        float blockedDist = idealDist;
+        bool blocked = false;
+        for (int i = 0; i < origins.Length; i++)
+        {
+            Vector3 origin = origins[i];
+            Vector3 toDesired = desired - origin;
+            float castLen = toDesired.magnitude;
+            if (castLen < 0.001f)
+                continue;
+            Vector3 castDir = toDesired / castLen;
+
+            RaycastHit[] hits = Physics.RaycastAll(
+                origin,
+                castDir,
+                castLen,
+                collisionLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int h = 0; h < hits.Length; h++)
+            {
+                RaycastHit hit = hits[h];
+                if (IsOwnedByTarget(hit.collider))
+                    continue;
+
+                float along = Vector3.Dot(hit.point - lookPoint, direction);
+                if (along < blockedDist)
+                {
+                    blockedDist = along;
+                    blocked = true;
+                }
+            }
+        }
+
+        if (!blocked)
+            return idealDist;
+
+        return Mathf.Max(minDist, blockedDist - padding);
+    }
+
+    void EnsureCameraNearClip()
+    {
+        Camera cam = GetComponent<Camera>();
+        if (cam != null && cam.nearClipPlane > cameraNearClip)
+            cam.nearClipPlane = cameraNearClip;
+    }
+
+    bool IsOwnedByTarget(Collider col)
+    {
+        if (col == null || target == null)
+            return false;
+        Transform t = col.transform;
+        return t == target || t.IsChildOf(target);
     }
 
     void InitOrbitFromTarget()
@@ -225,6 +355,7 @@ public class CatGameCamera : MonoBehaviour
         _introPlaying = false;
         InitOrbitFromTarget();
         _currentVelocity = Vector3.zero;
+        _smoothedFollowDistance = -1f;
         // Snap into chase framing so the new angle is obvious immediately.
         if (target != null)
         {

@@ -71,11 +71,11 @@ ModelImporter:
       additiveSelectedAnimation: {instanceID: 0}
       additiveSelectedAnimationFrameIndex: 0
     - serializedVersion: 18
-      name: Caress_idle
-      takeName: Skeleton|Skeleton|Caress_idle
-      internalID: -3150611860823097608
+      name: Attack_F
+      takeName: Skeleton|Skeleton|Co_attack_F
+      internalID: 1658183649092309861
       firstFrame: 0
-      lastFrame: 83
+      lastFrame: 35
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -106,11 +106,46 @@ ModelImporter:
       additiveSelectedAnimation: {instanceID: 0}
       additiveSelectedAnimationFrameIndex: 0
     - serializedVersion: 18
-      name: Attack_F
-      takeName: Skeleton|Skeleton|Co_attack_F
-      internalID: 1658183649092309861
+      name: Hit_F
+      takeName: Skeleton|Skeleton|Co_Hit_F
+      internalID: 668200805445894549
       firstFrame: 0
-      lastFrame: 35
+      lastFrame: 26
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      lockToRoot: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
+      curves: []
+      events: []
+      intervals: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+      additiveType: 0
+      basePoseType: 0
+      additiveSelectedAnimation: {instanceID: 0}
+      additiveSelectedAnimationFrameIndex: 0
+    - serializedVersion: 18
+      name: Hit_F
+      takeName: Skeleton|Skeleton|Hit_F
+      internalID: -5630655279032307221
+      firstFrame: 0
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

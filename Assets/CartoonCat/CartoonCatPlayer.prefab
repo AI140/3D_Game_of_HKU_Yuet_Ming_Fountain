@@ -105,23 +105,28 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   walkSpeed: 1.4
-  turnSpeed: 200
+  turnSpeed: 540
   characterController: {fileID: 8981166772893641675}
-  useGravity: 1
-  cameraRelative: 1
+  useGravity: 0
+  cameraRelative: 0
+  inputEnabled: 1
+  clampToPlayableArea: 1
+  playableArea: {fileID: 0}
+  boundsMinXZ: {x: -16, y: -11}
+  boundsMaxXZ: {x: 16, y: 11}
+  boundsPadding: 0.35
   moveParam: MoveZ
   caressParam: Push
-  attackParam: Attack
-  scratchParam: Scratch
   actionStateTag: Action
   pushRange: 1.2
   pushRadius: 0.55
   caressForce: 2.5
-  attackForce: 5.5
   pushLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   hitNormalizedTime: 0.35
+  walkPushForce: 18
+  walkPushUp: 1.2
 --- !u!143 &8981166772893641675
 CharacterController:
   m_ObjectHideFlags: 0

@@ -23,16 +23,16 @@ public static class CartoonCatSetup
     const string ClipIdle = "Idle_1";
     const string ClipWalkF = "Walk_F_IP";
     const string ClipWalkB = "Walk_B_IP";
-    const string ClipCaress = "Caress_idle"; // Space
-    const string ClipAttack = "Attack_F";    // Q
-    const string ClipScratch = "Scratching"; // E
+    const string ClipHit = "Hit_F"; // Space
+    const string ClipAttack = "Attack_F";
+    const string ClipScratch = "Scratching";
 
     static readonly string[] NeededClips =
     {
-        ClipIdle, ClipWalkF, ClipWalkB, ClipCaress, ClipAttack, ClipScratch
+        ClipIdle, ClipWalkF, ClipWalkB, ClipHit, ClipAttack, ClipScratch
     };
 
-    static readonly string[] OneShotClips = { ClipCaress, ClipAttack, ClipScratch };
+    static readonly string[] OneShotClips = { ClipHit, ClipAttack, ClipScratch };
 
     static bool IsOneShotClip(string clipName)
     {
@@ -117,13 +117,9 @@ public static class CartoonCatSetup
                 "Cartoon Cat Ready",
                 "IMPORTANT: Click the Game tab (not Scene) before testing.\n\n" +
                 "Controls:\n" +
-                "• Up / W — walk forward\n" +
-                "• Down / S — walk back\n" +
-                "• Left / A — walk left\n" +
-                "• Right / D — walk right\n" +
-                "• Space — Caress\n" +
-                "• Q — Attack\n" +
-                "• E — Scratching\n\n" +
+                "• WASD — walk (camera-relative)\n" +
+                "• Arrow keys — orbit camera\n" +
+                "• Space — Hit\n\n" +
                 "Scale is 8. Test in the Game tab.",
                 "OK");
         }
@@ -859,7 +855,7 @@ public static class CartoonCatSetup
         AnimationClip idle = clips[ClipIdle];
         AnimationClip walkF = clips[ClipWalkF];
         AnimationClip walkB = clips[ClipWalkB];
-        AnimationClip caress = clips[ClipCaress];
+        AnimationClip hit = clips[ClipHit];
         AnimationClip attack = clips[ClipAttack];
         AnimationClip scratch = clips[ClipScratch];
 
@@ -868,9 +864,9 @@ public static class CartoonCatSetup
 
         AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
         controller.AddParameter("MoveZ", AnimatorControllerParameterType.Float);
-        controller.AddParameter("Push", AnimatorControllerParameterType.Trigger);   // Space / Caress
-        controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger); // Q
-        controller.AddParameter("Scratch", AnimatorControllerParameterType.Trigger); // E
+        controller.AddParameter("Push", AnimatorControllerParameterType.Trigger); // Space / Hit
+        controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("Scratch", AnimatorControllerParameterType.Trigger);
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
@@ -883,9 +879,9 @@ public static class CartoonCatSetup
         AnimatorState walkBState = sm.AddState("WalkBackward", new Vector3(300, -120, 0));
         walkBState.motion = walkB;
 
-        AnimatorState caressState = sm.AddState("Caress", new Vector3(560, 0, 0));
-        caressState.motion = caress;
-        caressState.tag = "Action";
+        AnimatorState hitState = sm.AddState("Hit", new Vector3(560, 0, 0));
+        hitState.motion = hit;
+        hitState.tag = "Action";
 
         AnimatorState attackState = sm.AddState("Attack", new Vector3(560, 120, 0));
         attackState.motion = attack;
@@ -907,12 +903,12 @@ public static class CartoonCatSetup
         AnimatorState[] loco = { idleState, walkFState, walkBState };
         foreach (AnimatorState from in loco)
         {
-            AddTriggerTransition(from, caressState, "Push");
+            AddTriggerTransition(from, hitState, "Push");
             AddTriggerTransition(from, attackState, "Attack");
             AddTriggerTransition(from, scratchState, "Scratch");
         }
 
-        AddExitToIdle(caressState, idleState);
+        AddExitToIdle(hitState, idleState);
         AddExitToIdle(attackState, idleState);
         AddExitToIdle(scratchState, idleState);
 
