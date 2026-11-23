@@ -120,7 +120,7 @@ namespace Yueming.Water
                 Mathf.PI * 0.51f,
                 2.812f,
                 LowerPoolY + 0.015f,
-                3.045f,
+                UpperSpillRadius,
                 3.22f);
             Mesh crestMesh = CreateArcBandMesh(
                 "Yueming_Upper_Overflow_Crest",
@@ -128,7 +128,7 @@ namespace Yueming.Water
                 -Mathf.PI * 0.5f,
                 Mathf.PI * 0.5f,
                 2.62f,
-                3.07f);
+                UpperSpillRadius);
             Mesh impactFoamMesh = CreateArcBandMesh(
                 "Yueming_Impact_Foam_Arc",
                 128,

@@ -412,6 +412,8 @@ GameObject:
   m_Component:
   - component: {fileID: 414110632}
   - component: {fileID: 414110631}
+  - component: {fileID: 414110636}
+  - component: {fileID: 414110635}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: PlugCollectible
@@ -483,6 +485,42 @@ Transform:
   m_Children: []
   m_Father: {fileID: 414110632}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &414110635
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 414110630}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.45112258, y: 0.48999912, z: 0.4339469}
+  m_Center: {x: -0.00000011920929, y: 0.20999956, z: 0}
+--- !u!114 &414110636
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 414110630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02e321d9c5da73d429261b21a7e5247d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionShape: 0
+  padding: 0.035
+  fitInEditMode: 1
 --- !u!1 &576916943 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -6273712154530993702, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
@@ -801,6 +839,8 @@ MonoBehaviour:
   controlsHint: "Move with WASD \xB7 Look with Arrow Keys \xB7 Press SPACE to find
     items"
   titleFadeOutSeconds: 0.55
+  winFxFps: 20
+  winFxLoop: 1
 --- !u!114 &708084111
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1343,6 +1383,30 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5522140129968177358, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      propertyPath: m_Size.x
+      value: 0.69022727
+      objectReference: {fileID: 0}
+    - target: {fileID: 5522140129968177358, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      propertyPath: m_Size.y
+      value: 0.8505273
+      objectReference: {fileID: 0}
+    - target: {fileID: 5522140129968177358, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      propertyPath: m_Size.z
+      value: 0.42112732
+      objectReference: {fileID: 0}
+    - target: {fileID: 5522140129968177358, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      propertyPath: m_Center.x
+      value: 0.021749977
+      objectReference: {fileID: 0}
+    - target: {fileID: 5522140129968177358, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      propertyPath: m_Center.y
+      value: 1.23925
+      objectReference: {fileID: 0}
+    - target: {fileID: 5522140129968177358, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      propertyPath: m_Center.z
+      value: -0.132
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -1353,6 +1417,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2152852853324044607, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 969420152}
+    - targetCorrespondingSourceObject: {fileID: 2152852853324044607, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 969420153}
   m_SourcePrefab: {fileID: 100100000, guid: 7e4c9a2b1f084d6e9c3a5b8d0e1f2a3b, type: 3}
 --- !u!1 &969420150 stripped
 GameObject:
@@ -1378,6 +1445,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Yellow Bag
   focusPoint: {fileID: 1808349183}
+--- !u!114 &969420153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 969420150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02e321d9c5da73d429261b21a7e5247d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionShape: 0
+  padding: 0.035
+  fitInEditMode: 1
 --- !u!1 &982239548 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -7512150670903291421, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
@@ -1415,6 +1497,8 @@ GameObject:
   m_Component:
   - component: {fileID: 994097877}
   - component: {fileID: 994097876}
+  - component: {fileID: 994097879}
+  - component: {fileID: 994097878}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: ToyCollectible
@@ -1454,6 +1538,44 @@ Transform:
   - {fileID: 956405554}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &994097878
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 994097875}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.20455255
+  m_Height: 0.49000013
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.074047565, z: -0.00000047683716}
+--- !u!114 &994097879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 994097875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02e321d9c5da73d429261b21a7e5247d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionShape: 1
+  padding: 0.035
+  fitInEditMode: 1
 --- !u!1 &1002516209 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8825477122608852542, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
