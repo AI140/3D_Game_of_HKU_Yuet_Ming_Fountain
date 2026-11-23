@@ -111,6 +111,22 @@ public class GameManager : MonoBehaviour
             visibilityCamera = gameCamera.GetComponent<Camera>();
         if (visibilityCamera == null)
             visibilityCamera = Camera.main;
+
+        EnsureBackgroundMusic();
+    }
+
+    void EnsureBackgroundMusic()
+    {
+        if (BackgroundMusic.Instance != null)
+            return;
+        BackgroundMusic existing = FindObjectOfType<BackgroundMusic>();
+        if (existing != null)
+            return;
+
+        GameObject go = new GameObject("BackgroundMusic");
+        go.transform.SetParent(transform, false);
+        go.AddComponent<AudioSource>();
+        go.AddComponent<BackgroundMusic>();
     }
 
     void Start()

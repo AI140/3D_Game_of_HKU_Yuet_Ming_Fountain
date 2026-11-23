@@ -440,6 +440,30 @@ PrefabInstance:
       propertyPath: playableArea
       value: 
       objectReference: {fileID: 1351076693}
+    - target: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+      propertyPath: boundsMaxXZ.x
+      value: 16.000002
+      objectReference: {fileID: 0}
+    - target: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+      propertyPath: boundsMinXZ.x
+      value: -16.000002
+      objectReference: {fileID: 0}
+    - target: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+      propertyPath: ellipseCenterXZ.x
+      value: -0.00000017484554
+      objectReference: {fileID: 0}
+    - target: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+      propertyPath: ellipseCenterXZ.y
+      value: 0.00000011920929
+      objectReference: {fileID: 0}
+    - target: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+      propertyPath: ellipseRadiusXZ.x
+      value: 16.000002
+      objectReference: {fileID: 0}
+    - target: {fileID: 463479243397133403, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
+      propertyPath: useEllipticalBounds
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 1612978468856938142, guid: ecfeba5c2537444429b83304d1fc6b5d, type: 3}
       propertyPath: m_Name
       value: CartoonCatPlayer
@@ -661,6 +685,9 @@ MonoBehaviour:
     Fountain.
 
     Find {0} hidden item(s) within 5 minutes.'
+  controlsHint: "Move with WASD \xB7 Look with Arrow Keys \xB7 Press SPACE to find
+    items"
+  titleFadeOutSeconds: 0.55
 --- !u!114 &708084111
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -754,6 +781,10 @@ PrefabInstance:
       propertyPath: m_Mesh
       value: 
       objectReference: {fileID: -2838432450269468115, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
+    - target: {fileID: -4529575539062908717, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
       propertyPath: m_Name
       value: Yuet_Ming_Fountain
@@ -885,7 +916,7 @@ Transform:
   m_GameObject: {fileID: 786403480}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 16.000002, y: 0, z: 11}
+  m_LocalPosition: {x: 16.000002, y: 0.060001545, z: 11}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1302,7 +1333,7 @@ Transform:
   m_GameObject: {fileID: 1550944101}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -16.000002, y: 0, z: -11}
+  m_LocalPosition: {x: -16.000002, y: 0.060001545, z: -11}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
