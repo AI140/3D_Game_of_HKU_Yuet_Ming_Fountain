@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -13,7 +14,9 @@ public class GameHUD : MonoBehaviour
     [TextArea(3, 6)]
     public string descriptionTemplate =
         "You are a curious Tuxedo Cat visiting HKU Chong Yuet Ming Fountain.\n" +
-        "Find {0} hidden item(s) within 5 minutes.";
+        "Find <color=#{1}>{0}</color> hidden items within <color=#{1}>5</color> minutes.";
+    // Matches Pastel yellow CTA button accent.
+    const string AccentYellowHex = "F5C542";
     [TextArea(2, 4)]
     public string controlsHint =
         "Move with WASD · Look with Arrow Keys · Press SPACE to find items";
@@ -33,6 +36,7 @@ public class GameHUD : MonoBehaviour
     Sprite[] _winFxFrames;
     Coroutine _winFxCoroutine;
     Text _titleDescription;
+    Text _titleFindCount; // yellow accent digit only (Outline/Shadow on this alone)
     Text _promptText;
     Text _progressText;
     Text _timerText;
@@ -54,7 +58,16 @@ public class GameHUD : MonoBehaviour
     Sprite _panelPopup;
     Sprite _chipHud;
     Sprite _chipTimer;
+    Sprite _chipTimerUrgent;
     Sprite _chipProgress;
+    Sprite _dotEmpty;
+    Sprite _dotFound;
+    Image _timerChipImage;
+    Image _progressChipImage;
+    Image[] _progressDots;
+    RectTransform _spacePromptRoot;
+    const int ProgressDotCount = 4;
+    const float HudChipOpacity = 1f;
     // legacy Kenney names kept as soft fallbacks
     Sprite _btnGreen;
     Sprite _btnBlue;
@@ -74,6 +87,18 @@ public class GameHUD : MonoBehaviour
     string _timerMessage = "5:00";
 
     public bool IsTitleVisible => _showTitle;
+
+    static string FormatDescriptionPlain(int requiredCount)
+    {
+        return "You are a curious Tuxedo Cat visiting HKU Chong Yuet Ming Fountain.\n" +
+               "Find " + requiredCount + " hidden items within 5 minutes.";
+    }
+
+    void SetDescriptionCounts(int requiredCount)
+    {
+        if (_titleFindCount != null)
+            _titleFindCount.text = Mathf.Max(1, requiredCount).ToString();
+    }
 
     public void BuildIfNeeded()
     {
@@ -105,16 +130,18 @@ public class GameHUD : MonoBehaviour
 
         _titleLogo = LoadUiSprite("UI/Title/MeowsFountainScavenger_Title");
 
-        // Pastel Pop — blue intro panel, yellow START, coral PLAY AGAIN.
+        // Pastel Pop — flat panels (no colored header bar), yellow START, coral PLAY AGAIN.
         // nine_slice_px in metadata is [L,T,R,B]; Unity border is (L,B,R,T).
-        Vector4 modalBorder = new Vector4(26f, 26f, 26f, 60f);
+        Vector4 fillBorder = new Vector4(26f, 26f, 26f, 26f);
+        Vector4 floatBorder = new Vector4(22f, 26f, 26f, 22f);
         Vector4 ctaBorder = new Vector4(40f, 42f, 40f, 40f);
         Vector4 primaryBorder = new Vector4(32f, 34f, 32f, 32f);
 
-        _panelMain = LoadUiSprite("UI/PastelPop/Panels/panel_modal_blue_9slice", modalBorder);
-        _panelPopup = LoadUiSprite("UI/PastelPop/Panels/panel_modal_yellow_9slice", modalBorder)
-                      ?? LoadUiSprite("UI/PastelPop/Panels/panel_modal_coral_9slice", modalBorder)
-                      ?? _panelMain;
+        // Floating panels (soft drop shadow) for both intro + win — no modal top color bar.
+        _panelMain = LoadUiSprite("UI/PastelPop/Panels/panel_floating_9slice", floatBorder)
+                     ?? LoadUiSprite("UI/PastelPop/Panels/panel_standard_9slice", fillBorder)
+                     ?? LoadUiSprite("UI/PastelPop/Panels/panel_standard_fill_9slice", fillBorder);
+        _panelPopup = _panelMain;
 
         _btnPrimary = LoadUiSprite("UI/PastelPop/Buttons/button_cta_yellow_default", ctaBorder)
                       ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_yellow_lg_default", primaryBorder);
@@ -124,17 +151,29 @@ public class GameHUD : MonoBehaviour
                              ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_yellow_lg_pressed", primaryBorder);
 
         _btnSecondary = LoadUiSprite("UI/PastelPop/Buttons/button_primary_blue_lg_default", primaryBorder);
-        _btnRestart = LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_default", primaryBorder)
+        // Same CTA capsule style as yellow START, coral color.
+        _btnRestart = LoadUiSprite("UI/PastelPop/Buttons/button_cta_coral_default", ctaBorder)
+                      ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_default", primaryBorder)
                       ?? _btnPrimary;
-        _btnRestartHover = LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_hover", primaryBorder);
-        _btnRestartPressed = LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_pressed", primaryBorder);
+        _btnRestartHover = LoadUiSprite("UI/PastelPop/Buttons/button_cta_coral_hover", ctaBorder)
+                           ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_hover", primaryBorder);
+        _btnRestartPressed = LoadUiSprite("UI/PastelPop/Buttons/button_cta_coral_pressed", ctaBorder)
+                             ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_pressed", primaryBorder);
 
-        _chipTimer = LoadUiSprite("UI/PastelPop/HUD/hud_timer");
-        _chipProgress = LoadUiSprite("UI/PastelPop/HUD/hud_counter_blank")
-                        ?? LoadUiSprite("UI/PastelPop/HUD/hud_counter_coin");
-        _chipHud = LoadUiSprite("UI/PastelPop/Popups/toast_info")
-                   ?? LoadUiSprite("UI/PastelPop/Panels/panel_modal_peach_9slice", modalBorder)
-                   ?? _btnSecondary;
+        // Pastel Pop HUD: white clock timer + light-blue wave/flag counter.
+        Vector4 notifBorder = new Vector4(48f, 36f, 48f, 36f);
+        _chipHud = LoadUiSprite("UI/PastelPop/HUD/notification_container_blue_9slice", notifBorder)
+                   ?? LoadUiSprite("UI/PastelPop/Popups/toast_default", new Vector4(40f, 40f, 40f, 40f))
+                   ?? _panelMain;
+        _chipTimer = LoadUiSprite("UI/PastelPop/HUD/hud_timer")
+                     ?? _chipHud;
+        _chipTimerUrgent = LoadUiSprite("UI/PastelPop/HUD/hud_timer_urgent")
+                           ?? _chipTimer;
+        _chipProgress = LoadUiSprite("UI/PastelPop/HUD/hud_wave_blue")
+                        ?? LoadUiSprite("UI/PastelPop/HUD/hud_wave")
+                        ?? _chipHud;
+        _dotEmpty = LoadUiSprite("UI/PastelPop/HUD/hud_dot_empty");
+        _dotFound = LoadUiSprite("UI/PastelPop/HUD/hud_dot_found");
 
         // Kenney fallbacks
         _btnGreen = LoadUiSprite("UI/Kenney/Green/button_rectangle_depth_gloss")
@@ -270,37 +309,53 @@ public class GameHUD : MonoBehaviour
             title.color = new Color(0.25f, 0.4f, 0.75f, 1f);
         }
 
-        // Pastel Pop intro card: story + control keys
+        // Pastel Pop intro card: story + control keys (light blue, 60% opacity)
         GameObject card = CreateSpritePanel(
             _titlePanel.transform,
             "TitleCard",
             _panelMain,
-            new Color(1f, 1f, 1f, 0.95f));
+            new Color(0.72f, 0.86f, 1f, 0.6f));
         RectTransform cardRt = card.GetComponent<RectTransform>();
-        cardRt.anchorMin = new Vector2(0.14f, 0.16f);
-        cardRt.anchorMax = new Vector2(0.86f, 0.52f);
+        // Raised ~1/3 of the former title↔card gap (logo letterbox leaves space above 0.52).
+        cardRt.anchorMin = new Vector2(0.14f, 0.18f);
+        cardRt.anchorMax = new Vector2(0.86f, 0.54f);
         cardRt.offsetMin = Vector2.zero;
         cardRt.offsetMax = Vector2.zero;
 
         Font storyFont = _titleFont != null ? _titleFont : _bodyFont;
-        _titleDescription = CreateText(card.transform, "Description", "", 34, TextAnchor.UpperCenter, FontStyle.Normal, storyFont);
-        SetAnchors(_titleDescription.GetComponent<RectTransform>(), 0.07f, 0.52f, 0.93f, 0.90f);
-        _titleDescription.color = new Color(0.22f, 0.28f, 0.42f, 1f);
+        Color storyColor = new Color(0.22f, 0.28f, 0.42f, 1f);
+
+        // Line 1: intro sentence
+        _titleDescription = CreateText(
+            card.transform,
+            "Description",
+            "You are a curious Tuxedo Cat visiting HKU Chong Yuet Ming Fountain.",
+            32,
+            TextAnchor.MiddleCenter,
+            FontStyle.Normal,
+            storyFont);
+        SetAnchors(_titleDescription.GetComponent<RectTransform>(), 0.06f, 0.72f, 0.94f, 0.92f);
+        _titleDescription.color = storyColor;
         _titleDescription.horizontalOverflow = HorizontalWrapMode.Wrap;
         _titleDescription.verticalOverflow = VerticalWrapMode.Overflow;
-        _titleDescription.lineSpacing = 1.05f;
+
+        // Line 2: HLG segments — story color matches intro; Outline/Shadow only on yellow digits.
+        BuildFindLineRow(card.transform, storyFont, storyColor);
 
         BuildControlsGuide(card.transform);
 
+        // Same intro font (Titan One) as description.
+        Font uiFont = _titleFont != null ? _titleFont : _bodyFont;
         _startButton = CreateKenneyButton(
             _titlePanel.transform,
             "StartButton",
             "START",
-            new Vector2(0.5f, 0.08f),
+            // Raised with the card so card↔START gap is ~2/3 of the previous spacing.
+            new Vector2(0.5f, 0.11f),
             new Vector2(340, 96),
             _btnPrimary,
-            _bodyFont,
-            36,
+            uiFont,
+            40,
             _btnPrimaryHover,
             _btnPrimaryPressed,
             labelColor: new Color(0.12f, 0.12f, 0.14f, 1f));
@@ -310,48 +365,71 @@ public class GameHUD : MonoBehaviour
         StretchFull(_hudPanel.GetComponent<RectTransform>());
         _hudPanel.SetActive(false);
 
-        CreateHudChip(_hudPanel.transform, "PromptChip", _chipHud, new Vector2(0.02f, 0.86f), new Vector2(0.42f, 0.98f));
-        _promptText = CreateText(_hudPanel.transform, "SpacePrompt", "Press SPACE to find the item", 26, TextAnchor.MiddleLeft, FontStyle.Normal, _bodyFont);
-        SetAnchors(_promptText.GetComponent<RectTransform>(), 0.04f, 0.86f, 0.40f, 0.98f);
-        _promptText.color = new Color(0.25f, 0.28f, 0.35f, 1f);
-        _promptText.gameObject.SetActive(false);
+        Font hudFont = _titleFont != null ? _titleFont : _bodyFont;
 
-        CreateHudChip(_hudPanel.transform, "TimerChip", _chipTimer, new Vector2(0.38f, 0.88f), new Vector2(0.62f, 0.98f));
-        _timerText = CreateText(_hudPanel.transform, "Timer", "5:00", 28, TextAnchor.MiddleCenter, FontStyle.Normal, _bodyFont);
-        SetAnchors(_timerText.GetComponent<RectTransform>(), 0.38f, 0.88f, 0.62f, 0.98f);
-        _timerText.color = new Color(0.2f, 0.25f, 0.35f, 1f);
+        // "Press" + intro-style SPACE keycap, follows cat head (upper-left).
+        BuildSpacePrompt(_hudPanel.transform, hudFont);
 
-        CreateHudChip(_hudPanel.transform, "ProgressChip", _chipProgress, new Vector2(0.68f, 0.88f), new Vector2(0.98f, 0.98f));
-        _progressText = CreateText(_hudPanel.transform, "Progress", "Found: 0/1", 26, TextAnchor.MiddleCenter, FontStyle.Normal, _bodyFont);
-        SetAnchors(_progressText.GetComponent<RectTransform>(), 0.68f, 0.88f, 0.98f, 0.98f);
-        _progressText.color = new Color(0.2f, 0.25f, 0.35f, 1f);
+        // Top bar: timer left of progress. Distance from top = previous × 1.2 (0.065 → 0.078).
+        const float hudTopY = 1f - 0.065f * 1.2f; // was 0.935
+        _timerChipImage = CreateCenteredHudChip(
+            _hudPanel.transform, "TimerChip", _chipTimer,
+            new Vector2(0.68f, hudTopY), new Vector2(300f, 78f),
+            new Color(1f, 1f, 1f, HudChipOpacity));
+        _timerText = CreateText(_timerChipImage.transform, "Timer", "5:00", 34, TextAnchor.MiddleCenter, FontStyle.Normal, hudFont);
+        StretchLabelInParent(_timerText, xNudge: 18f, yNudge: 0f, byGeometry: false);
+        _timerText.color = Color.black;
+
+        // Progress — light-blue wave + flag, 4 dots; sits to the right of the timer.
+        _progressChipImage = CreateCenteredHudChip(
+            _hudPanel.transform, "ProgressChip", _chipProgress,
+            new Vector2(0.88f, hudTopY), new Vector2(280f, 78f),
+            new Color(1f, 1f, 1f, HudChipOpacity));
+        _progressText = CreateText(_hudPanel.transform, "Progress", "", 1, TextAnchor.MiddleCenter, FontStyle.Normal, hudFont);
+        _progressText.gameObject.SetActive(false);
+        BuildProgressDots(_progressChipImage.transform);
 
         _endPanel = CreatePanel(canvasGo.transform, "EndPanel", new Color(0.55f, 0.72f, 0.92f, 0.45f));
         StretchFull(_endPanel.GetComponent<RectTransform>());
         _endPanel.SetActive(false);
 
-        // Compact success card (less copy) — slightly lower on screen.
+        // Win stack: FX at 2.25× original half-size; lift stack up by half of bottom margin.
+        Font endFont = _titleFont != null ? _titleFont : _bodyFont;
+        Color endStoryColor = new Color(0.22f, 0.28f, 0.42f, 1f);
+        const float winFxW = 360f * 1.5f * 1.5f;
+        const float winFxH = 203f * 1.5f * 1.5f;
+        const float cardHeightNorm = 0.18f;
+        const float gapFxCardNorm = 0.02f;
+        const float cardToButtonCenterNorm = 0.07f; // same as title card → START
+        const float buttonH = 96f;
+        float winFxNorm = winFxH / 1080f;
+        float buttonHalfNorm = (buttonH * 0.5f) / 1080f;
+        float groupHeight = winFxNorm + gapFxCardNorm + cardHeightNorm + cardToButtonCenterNorm + buttonHalfNorm;
+        float groupBottom = (1f - groupHeight) * 0.5f;
+        float lift = groupBottom * 0.5f; // blue card (+ stack) up by half remaining bottom gap
+        float cardMinY = groupBottom + buttonHalfNorm + cardToButtonCenterNorm + lift;
+        float cardMaxY = cardMinY + cardHeightNorm;
+        float restartY = cardMinY - cardToButtonCenterNorm;
+
         GameObject endCard = CreateSpritePanel(
             _endPanel.transform,
             "EndCard",
-            _panelPopup != null ? _panelPopup : _panelMain,
-            Color.white);
+            _panelMain,
+            new Color(0.72f, 0.86f, 1f, 0.6f));
         RectTransform endCardRt = endCard.GetComponent<RectTransform>();
-        endCardRt.anchorMin = new Vector2(0.30f, 0.10f);
-        endCardRt.anchorMax = new Vector2(0.70f, 0.46f);
+        endCardRt.anchorMin = new Vector2(0.30f, cardMinY);
+        endCardRt.anchorMax = new Vector2(0.70f, cardMaxY);
         endCardRt.offsetMin = Vector2.zero;
         endCardRt.offsetMax = Vector2.zero;
 
-        // Win FX at half size, sitting just above the success card.
         GameObject winFxGo = new GameObject("WinFx", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         winFxGo.transform.SetParent(_endPanel.transform, false);
         RectTransform winFxRt = winFxGo.GetComponent<RectTransform>();
-        winFxRt.anchorMin = new Vector2(0.5f, 0.46f);
-        winFxRt.anchorMax = new Vector2(0.5f, 0.46f);
+        winFxRt.anchorMin = new Vector2(0.5f, cardMaxY);
+        winFxRt.anchorMax = new Vector2(0.5f, cardMaxY);
         winFxRt.pivot = new Vector2(0.5f, 0f);
-        // Source frames are 720x405; half size ≈ 360x203
-        winFxRt.sizeDelta = new Vector2(360f, 203f);
-        winFxRt.anchoredPosition = new Vector2(0f, 12f);
+        winFxRt.sizeDelta = new Vector2(winFxW, winFxH);
+        winFxRt.anchoredPosition = new Vector2(0f, gapFxCardNorm * 1080f);
         _winFxImage = winFxGo.GetComponent<Image>();
         _winFxImage.color = Color.white;
         _winFxImage.preserveAspect = true;
@@ -359,23 +437,27 @@ public class GameHUD : MonoBehaviour
         _winFxImage.enabled = false;
         winFxGo.SetActive(false);
 
-        _endTitle = CreateText(endCard.transform, "EndTitle", "WIN", 48, TextAnchor.MiddleCenter, FontStyle.Normal, _titleFont);
-        SetAnchors(_endTitle.GetComponent<RectTransform>(), 0.08f, 0.58f, 0.92f, 0.92f);
-        _endTitle.color = new Color(0.25f, 0.55f, 0.4f, 1f);
+        _endTitle = CreateText(endCard.transform, "EndTitle", "WIN", 36, TextAnchor.MiddleCenter, FontStyle.Normal, endFont);
+        SetAnchors(_endTitle.GetComponent<RectTransform>(), 0.06f, 0.52f, 0.94f, 0.92f);
+        _endTitle.color = endStoryColor;
 
-        _endSubtitle = CreateText(endCard.transform, "EndSubtitle", "", 24, TextAnchor.MiddleCenter, FontStyle.Normal, _bodyFont);
-        SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.08f, 0.36f, 0.92f, 0.62f);
-        _endSubtitle.color = new Color(0.28f, 0.32f, 0.4f, 1f);
+        // Same Titan One + story color as intro description.
+        _endSubtitle = CreateText(endCard.transform, "EndSubtitle", "", 32, TextAnchor.MiddleCenter, FontStyle.Normal, endFont);
+        SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.06f, 0.12f, 0.94f, 0.88f);
+        _endSubtitle.color = endStoryColor;
+        _endSubtitle.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _endSubtitle.verticalOverflow = VerticalWrapMode.Overflow;
 
+        // Outside the blue card, below it — same size/font as yellow START.
         _restartButton = CreateKenneyButton(
-            endCard.transform,
+            _endPanel.transform,
             "RestartButton",
             "PLAY AGAIN",
-            new Vector2(0.5f, 0.18f),
-            new Vector2(260, 72),
+            new Vector2(0.5f, restartY),
+            new Vector2(340, buttonH),
             _btnRestart,
-            _bodyFont,
-            26,
+            endFont,
+            40,
             _btnRestartHover,
             _btnRestartPressed,
             labelColor: new Color(0.12f, 0.12f, 0.14f, 1f));
@@ -396,6 +478,11 @@ public class GameHUD : MonoBehaviour
         {
             InvokeStart();
         }
+    }
+
+    void LateUpdate()
+    {
+        UpdateSpacePromptFollow();
     }
 
     void OnGUI()
@@ -436,7 +523,7 @@ public class GameHUD : MonoBehaviour
             GUI.Label(new Rect(w * 0.1f, h * 0.22f, w * 0.8f, h * 0.14f), titleText, titleStyle);
             GUI.Label(
                 new Rect(w * 0.12f, h * 0.38f, w * 0.76f, h * 0.16f),
-                string.Format(descriptionTemplate, Mathf.Max(1, _requiredCount)),
+                FormatDescriptionPlain(Mathf.Max(1, _requiredCount)),
                 storyStyle);
             GUI.Label(
                 new Rect(w * 0.12f, h * 0.54f, w * 0.76f, h * 0.08f),
@@ -467,7 +554,7 @@ public class GameHUD : MonoBehaviour
             if (_promptVisible)
             {
                 GUI.color = new Color(1f, 0.92f, 0.4f, 1f);
-                GUI.Label(new Rect(16f, 16f, w * 0.45f, 50f), _promptMessage, hudStyle);
+                GUI.Label(new Rect(16f, 16f, w * 0.45f, 50f), "Press SPACE", hudStyle);
                 GUI.color = Color.white;
             }
         }
@@ -493,7 +580,7 @@ public class GameHUD : MonoBehaviour
             string title = _endIsWin ? "WIN" : "Time's Up";
             GUI.Label(new Rect(0, h * 0.28f, w, h * 0.16f), title, titleStyle);
             string sub = _endIsWin
-                ? "You found " + _endFound + "/" + _endTotal + " item(s)!"
+                ? "You found " + _endFound + "/" + _endTotal + " items!"
                 : "Found " + _endFound + "/" + _endTotal + ". Try again!";
             GUI.Label(new Rect(w * 0.1f, h * 0.46f, w * 0.8f, 50f), sub, bodyStyle);
 
@@ -516,8 +603,7 @@ public class GameHUD : MonoBehaviour
         _titleFadingOut = false;
         BuildIfNeeded();
         StopWinFx();
-        if (_titleDescription != null)
-            _titleDescription.text = string.Format(descriptionTemplate, _requiredCount);
+        SetDescriptionCounts(_requiredCount);
         if (_titlePanel != null)
             _titlePanel.SetActive(true);
         if (_titleCanvasGroup != null)
@@ -559,23 +645,22 @@ public class GameHUD : MonoBehaviour
     public void SetPrompt(bool visible, FindableItem item)
     {
         _promptVisible = visible;
-        _promptMessage = visible ? "Press SPACE to find the item" : "";
+        _promptMessage = visible ? "Press SPACE" : "";
 
-        if (_promptText == null)
-            return;
-        _promptText.gameObject.SetActive(visible);
-        Transform chip = _hudPanel != null ? _hudPanel.transform.Find("PromptChip") : null;
-        if (chip != null)
-            chip.gameObject.SetActive(visible);
-        if (visible)
-            _promptText.text = _promptMessage;
+        if (_spacePromptRoot != null)
+            _spacePromptRoot.gameObject.SetActive(visible);
+        if (_promptText != null && visible)
+            _promptText.text = "Press";
     }
 
     public void SetProgress(int found, int total)
     {
-        _progressMessage = "Found: " + found + "/" + total;
+        int n = Mathf.Max(1, total);
+        int f = Mathf.Clamp(found, 0, n);
+        _progressMessage = "Found: " + f + "/" + n;
         if (_progressText != null)
             _progressText.text = _progressMessage;
+        RefreshProgressDots(f, n);
     }
 
     public void SetTimer(float secondsRemaining)
@@ -588,9 +673,16 @@ public class GameHUD : MonoBehaviour
         if (_timerText == null)
             return;
         _timerText.text = _timerMessage;
-        _timerText.color = secondsRemaining <= 30f
-            ? new Color(1f, 0.85f, 0.55f, 1f)
-            : Color.white;
+        bool urgent = secondsRemaining <= 30f;
+        // Intro-matching Titan One; black digits on white timer (urgent → dark red).
+        _timerText.color = urgent ? new Color(0.55f, 0.12f, 0.12f, 1f) : Color.black;
+        if (_timerChipImage != null)
+        {
+            _timerChipImage.color = new Color(1f, 1f, 1f, HudChipOpacity);
+            Sprite frame = urgent && _chipTimerUrgent != null ? _chipTimerUrgent : _chipTimer;
+            if (frame != null)
+                _timerChipImage.sprite = frame;
+        }
     }
 
     public void ShowWin(int found, int total)
@@ -608,15 +700,22 @@ public class GameHUD : MonoBehaviour
             _hudPanel.SetActive(false);
         if (_endPanel != null)
             _endPanel.SetActive(true);
+        Color storyColor = new Color(0.22f, 0.28f, 0.42f, 1f);
         if (_endTitle != null)
         {
             // Win FX already contains the "WIN!" badge — hide duplicate title text.
             bool hasFx = _winFxFrames != null && _winFxFrames.Length > 0;
             _endTitle.text = hasFx ? "" : "WIN";
-            _endTitle.color = new Color(0.2f, 0.55f, 0.35f, 1f);
+            _endTitle.color = storyColor;
+            _endTitle.gameObject.SetActive(!hasFx);
         }
         if (_endSubtitle != null)
-            _endSubtitle.text = "You found " + found + "/" + total + " item(s)!";
+        {
+            _endSubtitle.text = "You found " + found + "/" + total + " items!";
+            _endSubtitle.color = storyColor;
+            // Fill the short card when the FX badge is the header.
+            SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.06f, 0.12f, 0.94f, 0.88f);
+        }
         PlayWinFx();
     }
 
@@ -636,13 +735,19 @@ public class GameHUD : MonoBehaviour
             _hudPanel.SetActive(false);
         if (_endPanel != null)
             _endPanel.SetActive(true);
+        Color storyColor = new Color(0.22f, 0.28f, 0.42f, 1f);
         if (_endTitle != null)
         {
             _endTitle.text = "Time's Up";
-            _endTitle.color = new Color(0.75f, 0.4f, 0.2f, 1f);
+            _endTitle.color = storyColor;
+            _endTitle.gameObject.SetActive(true);
         }
         if (_endSubtitle != null)
+        {
             _endSubtitle.text = "Found " + found + "/" + total + ". Try again!";
+            _endSubtitle.color = storyColor;
+            SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.06f, 0.10f, 0.94f, 0.50f);
+        }
     }
 
     void PlayWinFx()
@@ -749,6 +854,62 @@ public class GameHUD : MonoBehaviour
         return go;
     }
 
+    void BuildFindLineRow(Transform card, Font storyFont, Color storyColor)
+    {
+        GameObject row = new GameObject("DescriptionFind", typeof(RectTransform));
+        row.transform.SetParent(card, false);
+        SetAnchors(row.GetComponent<RectTransform>(), 0.04f, 0.52f, 0.96f, 0.72f);
+
+        HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+        hlg.childAlignment = TextAnchor.MiddleCenter;
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+        hlg.childForceExpandWidth = false;
+        hlg.childForceExpandHeight = true;
+        hlg.spacing = 2f;
+        hlg.padding = new RectOffset(0, 0, 0, 0);
+
+        Color accent = new Color(0xF5 / 255f, 0xC5 / 255f, 0x42 / 255f, 1f);
+        CreateFindSegment(row.transform, "FindPrefix", "Find ", 32, storyFont, storyColor, accented: false);
+        _titleFindCount = CreateFindSegment(row.transform, "FindCount", "4", 38, storyFont, accent, accented: true);
+        CreateFindSegment(row.transform, "FindMid", " hidden items within ", 32, storyFont, storyColor, accented: false);
+        CreateFindSegment(row.transform, "FindFive", "5", 38, storyFont, accent, accented: true);
+        CreateFindSegment(row.transform, "FindSuffix", " minutes.", 32, storyFont, storyColor, accented: false);
+    }
+
+    static Text CreateFindSegment(
+        Transform parent,
+        string name,
+        string content,
+        int fontSize,
+        Font font,
+        Color color,
+        bool accented)
+    {
+        Text text = CreateText(parent, name, content, fontSize, TextAnchor.MiddleCenter, FontStyle.Normal, font);
+        text.color = color;
+        text.supportRichText = false;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.alignByGeometry = false;
+
+        ContentSizeFitter fit = text.gameObject.AddComponent<ContentSizeFitter>();
+        fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        if (accented)
+        {
+            Outline outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.05f, 0.05f, 0.08f, 1f);
+            outline.effectDistance = new Vector2(2.2f, -2.2f);
+            Shadow shadow = text.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.05f, 0.05f, 0.08f, 0.95f);
+            shadow.effectDistance = new Vector2(-2.2f, 2.2f);
+        }
+
+        return text;
+    }
+
     void BuildControlsGuide(Transform card)
     {
         GameObject root = new GameObject("ControlsGuide", typeof(RectTransform));
@@ -759,7 +920,8 @@ public class GameHUD : MonoBehaviour
         rootRt.offsetMin = Vector2.zero;
         rootRt.offsetMax = Vector2.zero;
 
-        Font labelFont = _bodyFont != null ? _bodyFont : _titleFont;
+        // Match intro description font (Titan One).
+        Font labelFont = _titleFont != null ? _titleFont : _bodyFont;
         Color labelColor = new Color(0.35f, 0.42f, 0.55f, 1f);
 
         // Keyboard-style clusters: Move (WASD) | Look (arrows) | Find (SPACE)
@@ -786,7 +948,7 @@ public class GameHUD : MonoBehaviour
         colRt.offsetMin = Vector2.zero;
         colRt.offsetMax = Vector2.zero;
 
-        Text titleText = CreateText(col.transform, "Label", title, 20, TextAnchor.MiddleCenter, FontStyle.Normal, labelFont);
+        Text titleText = CreateText(col.transform, "Label", title, 22, TextAnchor.MiddleCenter, FontStyle.Normal, labelFont);
         SetAnchors(titleText.GetComponent<RectTransform>(), 0.05f, 0.78f, 0.95f, 1f);
         titleText.color = labelColor;
 
@@ -799,17 +961,17 @@ public class GameHUD : MonoBehaviour
         padRt.offsetMax = Vector2.zero;
 
         // 3x2 grid: top-center key, bottom row of three
-        //   . [W/↑] .
-        // [A/←][S/↓][D/→]
-        string top = isArrows ? "↑" : "W";
-        string bl = isArrows ? "←" : "A";
-        string bm = isArrows ? "↓" : "S";
-        string br = isArrows ? "→" : "D";
+        // Filled triangles read thicker than thin arrow glyphs.
+        string top = isArrows ? "▲" : "W";
+        string bl = isArrows ? "◀" : "A";
+        string bm = isArrows ? "▼" : "S";
+        string br = isArrows ? "▶" : "D";
 
-        CreateSquareKey(pad.transform, top, 1, 1, 3, 2);
-        CreateSquareKey(pad.transform, bl, 0, 0, 3, 2);
-        CreateSquareKey(pad.transform, bm, 1, 0, 3, 2);
-        CreateSquareKey(pad.transform, br, 2, 0, 3, 2);
+        int keySize = isArrows ? 32 : 30;
+        CreateSquareKey(pad.transform, top, 1, 1, 3, 2, keySize);
+        CreateSquareKey(pad.transform, bl, 0, 0, 3, 2, keySize);
+        CreateSquareKey(pad.transform, bm, 1, 0, 3, 2, keySize);
+        CreateSquareKey(pad.transform, br, 2, 0, 3, 2, keySize);
     }
 
     void BuildSpaceColumn(
@@ -829,29 +991,28 @@ public class GameHUD : MonoBehaviour
         colRt.offsetMin = Vector2.zero;
         colRt.offsetMax = Vector2.zero;
 
-        Text titleText = CreateText(col.transform, "Label", title, 20, TextAnchor.MiddleCenter, FontStyle.Normal, labelFont);
+        Text titleText = CreateText(col.transform, "Label", title, 22, TextAnchor.MiddleCenter, FontStyle.Normal, labelFont);
         SetAnchors(titleText.GetComponent<RectTransform>(), 0.05f, 0.78f, 0.95f, 1f);
         titleText.color = labelColor;
 
-        // Black/white spacebar (same keyboard prompt style as WASD / arrows)
         CreateKeyCap(
             col.transform,
             "Key_SPACE",
             "SPACE",
             new Vector2(0.08f, 0.18f),
             new Vector2(0.92f, 0.62f),
-            22,
+            28,
             KeyCapStyle.White);
     }
 
-    void CreateSquareKey(Transform pad, string label, int col, int row, int cols, int rows)
+    void CreateSquareKey(Transform pad, string label, int col, int row, int cols, int rows, int fontSize = 24)
     {
         float gap = 0.06f;
         float cellW = 1f / cols;
         float cellH = 1f / rows;
         Vector2 min = new Vector2(col * cellW + gap * 0.5f, row * cellH + gap * 0.5f);
         Vector2 max = new Vector2((col + 1) * cellW - gap * 0.5f, (row + 1) * cellH - gap * 0.5f);
-        CreateKeyCap(pad, "Key_" + label, label, min, max, 22, KeyCapStyle.White);
+        CreateKeyCap(pad, "Key_" + label, label, min, max, fontSize, KeyCapStyle.White);
     }
 
     enum KeyCapStyle
@@ -871,12 +1032,9 @@ public class GameHUD : MonoBehaviour
         KeyCapStyle style)
     {
         // Prefer Resources/UI/Keys (BW prompts), then Asset Store white keyboard names, then Kenney.
-        string keyId = SanitizeKeyResourceName(label);
-        Sprite keySprite = LoadUiSprite("UI/Keys/" + keyId, Vector4.zero)
-                           ?? LoadAssetStoreKeyboardSprite(keyId)
-                           ?? LoadSquareKeySprite(KeyCapStyle.White);
-        // Resources/UI/Keys sprites already paint the glyph — no Text overlay.
-        bool glyphBakedIn = Resources.Load<Texture2D>("UI/Keys/" + keyId) != null;
+        // Blank keycap frame + intro font glyph (avoid baked letter sprites so fonts match).
+        Sprite keySprite = LoadSquareKeySprite(KeyCapStyle.White)
+                           ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_blue_lg_default", new Vector4(32f, 34f, 32f, 32f));
 
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         go.transform.SetParent(parent, false);
@@ -891,8 +1049,7 @@ public class GameHUD : MonoBehaviour
         if (keySprite != null)
         {
             img.sprite = keySprite;
-            img.type = Image.Type.Simple;
-            img.preserveAspect = true;
+            img.type = Image.Type.Sliced;
             img.color = Color.white;
         }
         else
@@ -900,14 +1057,50 @@ public class GameHUD : MonoBehaviour
             img.color = new Color(0.96f, 0.97f, 1f, 1f);
         }
 
-        if (!glyphBakedIn)
-        {
-            Font keyFont = _bodyFont != null ? _bodyFont : _titleFont;
-            Text text = CreateText(go.transform, "Label", label, fontSize, TextAnchor.MiddleCenter, FontStyle.Normal, keyFont);
-            StretchFull(text.GetComponent<RectTransform>());
-            text.color = new Color(0.12f, 0.12f, 0.14f, 1f);
-            text.raycastTarget = false;
-        }
+        // Same intro font for WASD / SPACE; arrows stay filled triangles + bold.
+        bool isArrow = label == "▲" || label == "▼" || label == "◀" || label == "▶";
+        Font keyFont = isArrow
+            ? (_bodyFont != null ? _bodyFont : _titleFont)
+            : (_titleFont != null ? _titleFont : _bodyFont);
+        FontStyle glyphStyle = isArrow ? FontStyle.Bold : FontStyle.Normal;
+        Text text = CreateText(go.transform, "Label", label, fontSize, TextAnchor.MiddleCenter, glyphStyle, keyFont);
+        // Stretch-fill the keycap; Titan One metrics are uneven with alignByGeometry.
+        StretchLabelInParent(text, xNudge: 0f, yNudge: 4f, byGeometry: false);
+        text.color = new Color(0.12f, 0.12f, 0.14f, 1f);
+        text.raycastTarget = false;
+    }
+
+    static void StretchLabelInParent(Text text, float xNudge = 0f, float yNudge = 0f, bool byGeometry = true)
+    {
+        if (text == null)
+            return;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.alignByGeometry = byGeometry;
+        RectTransform rt = text.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(xNudge, yNudge);
+        rt.offsetMax = new Vector2(xNudge, yNudge);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+    }
+
+    static void CenterLabelInParent(Text text, float xNudge = 0f, float yNudge = 0f, bool byGeometry = true)
+    {
+        if (text == null)
+            return;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.alignByGeometry = byGeometry;
+        RectTransform rt = text.GetComponent<RectTransform>();
+        // Center-anchored so nudges are true pixel offsets from the button midpoint.
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = new Vector2(320f, 80f);
+        rt.anchoredPosition = new Vector2(xNudge, yNudge);
     }
 
     /// <summary>
@@ -947,10 +1140,14 @@ public class GameHUD : MonoBehaviour
     {
         switch (label)
         {
-            case "↑": return "arrow_up";
-            case "↓": return "arrow_down";
-            case "←": return "arrow_left";
-            case "→": return "arrow_right";
+            case "↑":
+            case "▲": return "arrow_up";
+            case "↓":
+            case "▼": return "arrow_down";
+            case "←":
+            case "◀": return "arrow_left";
+            case "→":
+            case "▶": return "arrow_right";
             case "SPACE": return "space";
             default: return label.ToLowerInvariant();
         }
@@ -970,16 +1167,194 @@ public class GameHUD : MonoBehaviour
         return go;
     }
 
-    void CreateHudChip(Transform parent, string name, Sprite sprite, Vector2 min, Vector2 max)
+    Image CreateHudChip(Transform parent, string name, Sprite sprite, Vector2 min, Vector2 max, Color tint)
     {
-        GameObject chip = CreateSpritePanel(parent, name, sprite, Color.white);
+        GameObject chip = CreateSpritePanel(parent, name, sprite, tint);
         RectTransform rt = chip.GetComponent<RectTransform>();
         rt.anchorMin = min;
         rt.anchorMax = max;
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
-        if (name == "PromptChip")
-            chip.SetActive(false);
+        return chip.GetComponent<Image>();
+    }
+
+    void BuildSpacePrompt(Transform hud, Font hudFont)
+    {
+        GameObject root = new GameObject("SpacePrompt", typeof(RectTransform));
+        root.transform.SetParent(hud, false);
+        _spacePromptRoot = root.GetComponent<RectTransform>();
+        _spacePromptRoot.anchorMin = new Vector2(0.5f, 0.5f);
+        _spacePromptRoot.anchorMax = new Vector2(0.5f, 0.5f);
+        // Anchor point = cat head tip; prompt sits upper-left of that point.
+        _spacePromptRoot.pivot = new Vector2(1f, 0f);
+        _spacePromptRoot.sizeDelta = new Vector2(315f, 66f); // 210×44 × 1.5
+
+        HorizontalLayoutGroup hlg = root.AddComponent<HorizontalLayoutGroup>();
+        hlg.childAlignment = TextAnchor.MiddleCenter;
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+        hlg.childForceExpandWidth = false;
+        hlg.childForceExpandHeight = false;
+        hlg.spacing = 12f;
+        hlg.padding = new RectOffset(0, 0, 0, 0);
+
+        const float rowH = 60f; // key height × 1.5
+        _promptText = CreateText(root.transform, "PressLabel", "Press", 33, TextAnchor.MiddleCenter, FontStyle.Normal, hudFont);
+        _promptText.color = new Color(0.12f, 0.12f, 0.14f, 1f);
+        _promptText.alignByGeometry = false;
+        LayoutElement pressLe = _promptText.gameObject.AddComponent<LayoutElement>();
+        pressLe.preferredWidth = 108f;
+        pressLe.preferredHeight = rowH;
+        pressLe.minHeight = rowH;
+        pressLe.flexibleWidth = 0f;
+        pressLe.flexibleHeight = 0f;
+        Outline pressOutline = _promptText.gameObject.AddComponent<Outline>();
+        pressOutline.effectColor = new Color(1f, 1f, 1f, 0.85f);
+        pressOutline.effectDistance = new Vector2(1.8f, -1.8f);
+
+        GameObject keyHost = new GameObject("SpaceKeyHost", typeof(RectTransform), typeof(LayoutElement));
+        keyHost.transform.SetParent(root.transform, false);
+        LayoutElement keyLe = keyHost.GetComponent<LayoutElement>();
+        keyLe.preferredWidth = 180f;
+        keyLe.preferredHeight = rowH;
+        keyLe.minHeight = rowH;
+        keyLe.flexibleWidth = 0f;
+        keyLe.flexibleHeight = 0f;
+        CreateKeyCap(
+            keyHost.transform,
+            "Key_SPACE",
+            "SPACE",
+            Vector2.zero,
+            Vector2.one,
+            30,
+            KeyCapStyle.White);
+
+        root.SetActive(false);
+    }
+
+    void UpdateSpacePromptFollow()
+    {
+        if (!_promptVisible || _spacePromptRoot == null || _canvas == null)
+            return;
+
+        CatPlayerController player = null;
+        if (GameManager.Instance != null)
+            player = GameManager.Instance.player;
+        if (player == null)
+            player = UnityEngine.Object.FindObjectOfType<CatPlayerController>();
+        if (player == null)
+            return;
+
+        Camera cam = Camera.main;
+        if (cam == null)
+            return;
+
+        Renderer rend = player.GetComponentInChildren<Renderer>();
+        Vector3 head = rend != null
+            ? new Vector3(rend.bounds.center.x, rend.bounds.max.y, rend.bounds.center.z)
+            : player.transform.position + Vector3.up * 0.4f;
+        // Upper-left of the cat head in camera view (nudge farther UL).
+        Vector3 world = head - cam.transform.right * 0.28f + Vector3.up * 0.14f;
+        Vector3 screen = cam.WorldToScreenPoint(world);
+        if (screen.z <= 0.05f)
+        {
+            if (_spacePromptRoot.gameObject.activeSelf)
+                _spacePromptRoot.gameObject.SetActive(false);
+            return;
+        }
+
+        if (!_spacePromptRoot.gameObject.activeSelf)
+            _spacePromptRoot.gameObject.SetActive(true);
+
+        RectTransform canvasRt = _canvas.transform as RectTransform;
+        Vector2 local;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out local))
+            _spacePromptRoot.anchoredPosition = local;
+    }
+
+    Image CreateCenteredHudChip(
+        Transform parent,
+        string name,
+        Sprite sprite,
+        Vector2 anchorCenter,
+        Vector2 size,
+        Color tint)
+    {
+        GameObject chip = CreateSpritePanel(parent, name, sprite, tint);
+        RectTransform rt = chip.GetComponent<RectTransform>();
+        rt.anchorMin = anchorCenter;
+        rt.anchorMax = anchorCenter;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = size;
+        rt.anchoredPosition = Vector2.zero;
+        Image img = chip.GetComponent<Image>();
+        // Wave / timer art is not 9-slice — keep simple stretched sprite.
+        if (sprite != null && (name == "TimerChip" || name == "ProgressChip"))
+            img.type = Image.Type.Simple;
+        return img;
+    }
+
+    void BuildProgressDots(Transform progressChip)
+    {
+        _progressDots = new Image[ProgressDotCount];
+        GameObject row = new GameObject("Dots", typeof(RectTransform));
+        row.transform.SetParent(progressChip, false);
+        RectTransform rowRt = row.GetComponent<RectTransform>();
+        // Sit to the right of the flag on hud_wave_blue.
+        rowRt.anchorMin = new Vector2(0.30f, 0.18f);
+        rowRt.anchorMax = new Vector2(0.94f, 0.82f);
+        rowRt.offsetMin = Vector2.zero;
+        rowRt.offsetMax = Vector2.zero;
+
+        HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+        hlg.childAlignment = TextAnchor.MiddleCenter;
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+        hlg.childForceExpandWidth = false;
+        hlg.childForceExpandHeight = false;
+        hlg.spacing = 8f;
+        hlg.padding = new RectOffset(4, 4, 0, 0);
+
+        for (int i = 0; i < ProgressDotCount; i++)
+        {
+            GameObject dotGo = new GameObject("Dot" + i, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            dotGo.transform.SetParent(row.transform, false);
+            Image img = dotGo.GetComponent<Image>();
+            img.sprite = _dotEmpty != null ? _dotEmpty : _dotFound;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            img.color = Color.white;
+            LayoutElement le = dotGo.AddComponent<LayoutElement>();
+            le.preferredWidth = 28f;
+            le.preferredHeight = 28f;
+            le.flexibleWidth = 0f;
+            _progressDots[i] = img;
+        }
+        RefreshProgressDots(0, ProgressDotCount);
+    }
+
+    void RefreshProgressDots(int found, int total)
+    {
+        if (_progressDots == null)
+            return;
+        int slots = Mathf.Min(ProgressDotCount, Mathf.Max(1, total));
+        for (int i = 0; i < _progressDots.Length; i++)
+        {
+            Image img = _progressDots[i];
+            if (img == null)
+                continue;
+            bool show = i < slots;
+            img.gameObject.SetActive(show);
+            if (!show)
+                continue;
+            bool filled = i < found;
+            Sprite sp = filled
+                ? (_dotFound != null ? _dotFound : _dotEmpty)
+                : (_dotEmpty != null ? _dotEmpty : _dotFound);
+            if (sp != null)
+                img.sprite = sp;
+            img.color = Color.white;
+        }
     }
 
     static Text CreateText(
@@ -1028,7 +1403,9 @@ public class GameHUD : MonoBehaviour
         int fontSize,
         Sprite hoverSprite = null,
         Sprite pressedSprite = null,
-        Color? labelColor = null)
+        Color? labelColor = null,
+        float labelXNudge = 0f,
+        float labelYNudge = 0f)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -1072,11 +1449,28 @@ public class GameHUD : MonoBehaviour
         }
 
         Text text = CreateText(go.transform, "Label", label, fontSize, TextAnchor.MiddleCenter, FontStyle.Normal, font);
-        StretchFull(text.GetComponent<RectTransform>());
+        // Stretch to button bounds + MiddleCenter — no pixel nudges (those pushed START to bottom-right).
+        StretchLabelInParent(text, xNudge: labelXNudge, yNudge: labelYNudge, byGeometry: false);
         text.color = labelColor ?? Color.white;
         text.raycastTarget = false;
 
+        WireButtonSfx(btn);
         return btn;
+    }
+
+    static void WireButtonSfx(Button btn)
+    {
+        if (btn == null)
+            return;
+        UiSfx.EnsureExists();
+        btn.onClick.AddListener(UiSfx.PlayClick);
+
+        EventTrigger trigger = btn.gameObject.GetComponent<EventTrigger>();
+        if (trigger == null)
+            trigger = btn.gameObject.AddComponent<EventTrigger>();
+        EventTrigger.Entry enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ => UiSfx.PlayHover());
+        trigger.triggers.Add(enter);
     }
 
     static void StretchFull(RectTransform rt)

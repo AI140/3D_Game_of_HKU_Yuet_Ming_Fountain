@@ -280,6 +280,7 @@ public class GameManager : MonoBehaviour
         _focusedItem = null;
         hud.SetPrompt(false, null);
         hud.SetProgress(FoundCount, RequiredCount);
+        CollectSfx.PlayFor(item);
 
         // Light feedback: play the Space / Hit animation if available.
         if (player != null)
