@@ -108,7 +108,7 @@ MonoBehaviour:
   turnSpeed: 540
   characterController: {fileID: 8981166772893641675}
   useGravity: 0
-  cameraRelative: 0
+  cameraRelative: 1
   inputEnabled: 1
   clampToPlayableArea: 1
   playableArea: {fileID: 0}

@@ -98,7 +98,7 @@ public static class CartoonCatSetup
                 player.useGravity = false;
                 player.walkSpeed = 1.4f;
                 player.turnSpeed = 540f;
-                player.cameraRelative = false;
+                player.cameraRelative = true;
             }
 
             Animator animator = instance.GetComponent<Animator>();
@@ -357,7 +357,7 @@ public static class CartoonCatSetup
             cat.useGravity = false;
             cat.walkSpeed = 1.4f;
             cat.turnSpeed = 540f;
-            cat.cameraRelative = false;
+            cat.cameraRelative = true;
             Undo.RecordObject(cat.transform, "Scale Cat");
             if (cat.transform.localScale.x < 2f)
                 cat.transform.localScale = Vector3.one * 8f;
@@ -391,7 +391,7 @@ public static class CartoonCatSetup
                     player.useGravity = false;
                     player.walkSpeed = 1.4f;
                     player.turnSpeed = 540f;
-                    player.cameraRelative = false;
+                    player.cameraRelative = true;
                 }
 
                 WireAnimator(root, controller, avatar);
@@ -482,7 +482,7 @@ public static class CartoonCatSetup
         Undo.RecordObject(cat, "Repair Cat Movement");
         cat.enabled = true;
         cat.useGravity = false;
-        cat.cameraRelative = false;
+        cat.cameraRelative = true;
         cat.walkSpeed = 1.4f;
         cat.turnSpeed = 540f;
         if (cat.characterController == null)
@@ -983,7 +983,7 @@ public static class CartoonCatSetup
         player.useGravity = false;
         player.walkSpeed = 1.4f;
         player.turnSpeed = 540f;
-        player.cameraRelative = false;
+        player.cameraRelative = true;
 
         if (File.Exists(PrefabPath))
             AssetDatabase.DeleteAsset(PrefabPath);
