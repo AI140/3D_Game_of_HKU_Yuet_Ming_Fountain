@@ -26,28 +26,28 @@ Material:
     m_Ints: []
     m_Floats:
     - _EdgeFoam: 0
-    - _FlowContrast: 2
-    - _FlowScale: 14
-    - _FlowSpeed: 2.4
-    - _ImpactFoam: 0.55
+    - _FlowContrast: 3.6
+    - _FlowScale: 12.5
+    - _FlowSpeed: 3.4
+    - _ImpactFoam: 0.85
     - _ImpactRadius: 2.72
     - _Mode: 1
-    - _Opacity: 0.96
+    - _Opacity: 0.82
     - _RippleFade: 6.5
     - _RippleSpacing: 6.4
     - _RippleSpeed: 0.4
     - _RippleStrength: 0
     - _Specular: 0
-    - _TopFoam: 0.75
-    - _WaterfallOpacity: 0.9
+    - _TopFoam: 1
+    - _WaterfallOpacity: 0.78
     - _WaveScale: 0
     - _WaveSpeed: 0
     - _WaveStrength: 0
     - _WaveWeight: 0
     m_Colors:
-    - _DeepColor: {r: 0.009, g: 0.051599972, b: 0.09899997, a: 1}
-    - _FoamColor: {r: 0.72, g: 0.88, b: 0.88, a: 1}
+    - _DeepColor: {r: 0.18, g: 0.3, b: 0.3, a: 1}
+    - _FoamColor: {r: 0.93, g: 0.96, b: 0.95, a: 1}
     - _ImpactCenter: {r: 0.000000031035086, g: 0, b: 2.355, a: 0}
-    - _RippleColor: {r: 0.45, g: 0.68, b: 0.72, a: 1}
-    - _ShallowColor: {r: 0.17999996, g: 0.4472, b: 0.5924999, a: 1}
+    - _RippleColor: {r: 0.72, g: 0.82, b: 0.8, a: 1}
+    - _ShallowColor: {r: 0.55, g: 0.68, b: 0.64, a: 1}
   m_BuildTextureStacks: []

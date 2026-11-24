@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -19,8 +20,8 @@ public class GameManager : MonoBehaviour
     }
 
     [Header("Rules")]
-    [Tooltip("Time limit in seconds (5 minutes).")]
-    public float timeLimitSeconds = 300f;
+    [Tooltip("Time limit in seconds (3 minutes).")]
+    public float timeLimitSeconds = 180f;
     [Tooltip("Collect radius around each item.")]
     public float collectRadius = 1.5f;
     [Tooltip("If > 0, overrides auto count from FindableItems in the scene.")]
@@ -35,6 +36,8 @@ public class GameManager : MonoBehaviour
     public Camera visibilityCamera;
 
     readonly List<FindableItem> _items = new List<FindableItem>();
+    // Persistent found flags for end-screen slots (Toy, Beverage, Plug, YellowBag).
+    readonly bool[] _slotFound = new bool[4];
     Phase _phase = Phase.Title;
     float _timeRemaining;
     FindableItem _focusedItem;
@@ -225,7 +228,14 @@ public class GameManager : MonoBehaviour
 
     public void RestartGame()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        // Prefer scene name — buildIndex is -1 when the scene is not in Build Settings.
+        var scene = SceneManager.GetActiveScene();
+        if (!string.IsNullOrEmpty(scene.path))
+            SceneManager.LoadScene(scene.path);
+        else if (!string.IsNullOrEmpty(scene.name))
+            SceneManager.LoadScene(scene.name);
+        else if (scene.buildIndex >= 0)
+            SceneManager.LoadScene(scene.buildIndex);
     }
 
     public void RegisterItem(FindableItem item)
@@ -259,7 +269,17 @@ public class GameManager : MonoBehaviour
         if (player != null)
             player.inputEnabled = false;
         hud.SetPrompt(false, null);
-        hud.ShowWin(FoundCount, RequiredCount);
+        // Wait for the last collect SFX to finish, then show win + success SFX.
+        StartCoroutine(EndWinAfterCollectSfx());
+    }
+
+    IEnumerator EndWinAfterCollectSfx()
+    {
+        float wait = CollectSfx.RemainingSeconds;
+        if (wait > 0f)
+            yield return new WaitForSecondsRealtime(wait);
+        if (hud != null)
+            hud.ShowWin(FoundCount, RequiredCount);
     }
 
     void EndLose()
@@ -268,7 +288,47 @@ public class GameManager : MonoBehaviour
         if (player != null)
             player.inputEnabled = false;
         hud.SetPrompt(false, null);
-        hud.ShowTimesUp(FoundCount, RequiredCount);
+        hud.ShowTimesUp(FoundCount, RequiredCount, GetSlotFoundFlags());
+    }
+
+    /// <summary>
+    /// Found flags for HUD slots: Toy, Beverage, Plug, YellowBag.
+    /// Uses flags recorded at collect time so end screen stays correct
+    /// even if items are later disabled/unregistered.
+    /// </summary>
+    public bool[] GetSlotFoundFlags()
+    {
+        bool[] flags = new bool[4];
+        for (int i = 0; i < 4; i++)
+            flags[i] = _slotFound[i];
+
+        // Merge live items in case something was marked found without CollectItem.
+        for (int i = 0; i < _items.Count; i++)
+        {
+            FindableItem item = _items[i];
+            if (item == null || !item.IsFound)
+                continue;
+            int slot = ResolveItemSlot(item);
+            if (slot >= 0)
+                flags[slot] = true;
+        }
+        return flags;
+    }
+
+    static int ResolveItemSlot(FindableItem item)
+    {
+        string key = ((item.gameObject != null ? item.gameObject.name : "") + " " + (item.displayName ?? ""))
+            .ToLowerInvariant()
+            .Replace(" ", "");
+        if (key.Contains("toy"))
+            return 0;
+        if (key.Contains("beverage") || key.Contains("carton"))
+            return 1;
+        if (key.Contains("plug"))
+            return 2;
+        if (key.Contains("yellow") || key.Contains("bag"))
+            return 3;
+        return -1;
     }
 
     void CollectItem(FindableItem item)
@@ -277,6 +337,9 @@ public class GameManager : MonoBehaviour
             return;
 
         item.MarkFound();
+        int slot = ResolveItemSlot(item);
+        if (slot >= 0)
+            _slotFound[slot] = true;
         _focusedItem = null;
         hud.SetPrompt(false, null);
         hud.SetProgress(FoundCount, RequiredCount);

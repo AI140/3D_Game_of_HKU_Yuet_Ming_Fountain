@@ -504,8 +504,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.45112258, y: 0.48999912, z: 0.4339469}
-  m_Center: {x: -0.00000011920929, y: 0.20999956, z: 0}
+  m_Size: {x: 0.45112258, y: 0.9, z: 0.4339469}
+  m_Center: {x: -0.00000011920929, y: 0.415, z: 0}
 --- !u!114 &414110636
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -521,6 +521,7 @@ MonoBehaviour:
   collisionShape: 0
   padding: 0.035
   fitInEditMode: 1
+  minBlockWorldHeight: 0.9
 --- !u!1 &525477446
 GameObject:
   m_ObjectHideFlags: 0
@@ -988,6 +989,8 @@ MonoBehaviour:
   titleFadeOutSeconds: 0.55
   winFxFps: 20
   winFxLoop: 1
+  loseFxFps: 20
+  loseFxLoop: 1
 --- !u!114 &708084111
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1000,7 +1003,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 30575efd3a1f8423ab75801c26179e77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  timeLimitSeconds: 300
+  timeLimitSeconds: 180
   collectRadius: 1.5
   requiredItemCountOverride: 0
   occlusionLayers:
@@ -1607,6 +1610,7 @@ MonoBehaviour:
   collisionShape: 0
   padding: 0.035
   fitInEditMode: 1
+  minBlockWorldHeight: 0.9
 --- !u!1 &982239548 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -7512150670903291421, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}
@@ -1646,6 +1650,7 @@ GameObject:
   - component: {fileID: 994097876}
   - component: {fileID: 994097879}
   - component: {fileID: 994097878}
+  - component: {fileID: 994097880}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: ToyCollectible
@@ -1702,7 +1707,7 @@ CapsuleCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Radius: 0.20455255
   m_Height: 0.49000013
@@ -1720,9 +1725,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 02e321d9c5da73d429261b21a7e5247d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  collisionShape: 1
+  collisionShape: 0
   padding: 0.035
   fitInEditMode: 1
+  minBlockWorldHeight: 0.9
+--- !u!65 &994097880
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 994097875}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.4091051, y: 0.9, z: 0.49000013}
+  m_Center: {x: 0, y: 0.41499996, z: -0.00000047683716}
 --- !u!1 &1002516209 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8825477122608852542, guid: 4aac360c0c56de2c42d4255df4715823, type: 3}

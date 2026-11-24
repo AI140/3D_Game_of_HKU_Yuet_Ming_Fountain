@@ -32,22 +32,22 @@ Material:
     - _ImpactFoam: 0.9
     - _ImpactRadius: 2.72
     - _Mode: 0
-    - _Opacity: 0.48
-    - _RippleFade: 6.5
-    - _RippleSpacing: 6.4
-    - _RippleSpeed: 0.4
-    - _RippleStrength: 0.6
-    - _Specular: 0.08
+    - _Opacity: 0.56
+    - _RippleFade: 9.5
+    - _RippleSpacing: 5.2
+    - _RippleSpeed: 0.58
+    - _RippleStrength: 1.05
+    - _Specular: 0.18
     - _TopFoam: 0.95
     - _WaterfallOpacity: 0.82
-    - _WaveScale: 0.26
-    - _WaveSpeed: 0.08
-    - _WaveStrength: 0.018
-    - _WaveWeight: 0.14
+    - _WaveScale: 0.58
+    - _WaveSpeed: 0.62
+    - _WaveStrength: 0.28
+    - _WaveWeight: 0.58
     m_Colors:
-    - _DeepColor: {r: 0.013499999, g: 0.060199983, b: 0.10949999, a: 1}
-    - _FoamColor: {r: 0.65, g: 0.82, b: 0.82, a: 1}
+    - _DeepColor: {r: 0.1, g: 0.18, b: 0.2, a: 1}
+    - _FoamColor: {r: 0.9, g: 0.94, b: 0.93, a: 1}
     - _ImpactCenter: {r: 0.000000031035086, g: 0, b: 2.355, a: 0}
-    - _RippleColor: {r: 0.45, g: 0.68, b: 0.72, a: 1}
-    - _ShallowColor: {r: 0.089999974, g: 0.26659998, b: 0.37199995, a: 1}
+    - _RippleColor: {r: 0.7, g: 0.8, b: 0.78, a: 1}
+    - _ShallowColor: {r: 0.38, g: 0.52, b: 0.5, a: 1}
   m_BuildTextureStacks: []

@@ -30,8 +30,9 @@ namespace Yueming.Water
         private const float LowerPoolCenterZ = 1.858f;
         private const float UpperPoolRadius = 2.73f;
         private const float UpperSpillRadius = 2.84f;
-        private const float LowerPoolRadiusX = 7.36f;
-        private const float LowerPoolRadiusZ = 2.18f;
+        // WB_PondBottom half-extents after local -90° X rotation.
+        private const float LowerPoolRadiusX = 7.4360266f;
+        private const float LowerPoolRadiusZ = 2.2214198f;
 
         [InitializeOnLoadMethod]
         private static void RunRequestedBuild()
@@ -106,6 +107,8 @@ namespace Yueming.Water
                 UpperPoolRadius,
                 128,
                 20);
+            // Use a filled ellipse with centered UVs so pool waves/ripples shade correctly.
+            // Size matches WB_PondBottom half-extents (see LowerPoolRadiusX/Z).
             Mesh lowerMesh = CreateEllipseMesh(
                 "Yueming_LowerPool_Ellipse",
                 LowerPoolRadiusX,
@@ -161,41 +164,70 @@ namespace Yueming.Water
                 new Color(0.015f, 0.07f, 0.09f, 1f),
                 new Color(0.10f, 0.31f, 0.34f, 1f),
                 new Color(0.65f, 0.82f, 0.82f, 1f),
-                0.48f,
-                0.26f,
-                0.08f,
-                0.018f,
-                0.14f,
-                0.08f,
+                0.56f,
+                0.58f,
+                0.62f,
+                0.28f,
+                0.58f,
+                0.18f,
                 0.05f,
                 0.90f,
-                0.60f,
+                1.05f,
                 3000);
+            lowerMaterial.SetFloat("_RippleSpacing", 5.2f);
+            lowerMaterial.SetFloat("_RippleSpeed", 0.58f);
+            lowerMaterial.SetFloat("_RippleFade", 9.5f);
+            EditorUtility.SetDirty(lowerMaterial);
             Material waterfallMaterial = CreateMaterial(
                 "M_Waterfall_Main",
                 shader,
                 1f,
-                new Color(0.01f, 0.06f, 0.08f, 1f),
-                new Color(0.20f, 0.52f, 0.55f, 1f),
-                new Color(0.72f, 0.88f, 0.88f, 1f),
-                0.96f,
+                new Color(0.012f, 0.07f, 0.11f, 1f),
+                new Color(0.22f, 0.55f, 0.66f, 1f),
+                new Color(0.78f, 0.92f, 0.94f, 1f),
+                0.78f,
                 0f,
                 0f,
                 0f,
                 0f,
                 0f,
                 0f,
-                0f,
+                0.92f,
                 0f,
                 3004);
             ConfigureWaterfallMaterial(
                 waterfallMaterial,
-                0.90f,
-                2.40f,
-                14.0f,
-                2.0f,
-                0.75f,
-                0.55f);
+                0.72f,
+                3.40f,
+                12.5f,
+                3.6f,
+                0.92f,
+                0.85f);
+            Material waterfallCoreMaterial = CreateMaterial(
+                "M_Waterfall_Core",
+                shader,
+                1f,
+                new Color(0.018f, 0.09f, 0.13f, 1f),
+                new Color(0.26f, 0.58f, 0.64f, 1f),
+                new Color(0.74f, 0.90f, 0.92f, 1f),
+                0.88f,
+                0f,
+                0f,
+                0f,
+                0f,
+                0f,
+                0f,
+                0.80f,
+                0f,
+                3005);
+            ConfigureWaterfallMaterial(
+                waterfallCoreMaterial,
+                0.62f,
+                2.80f,
+                8.5f,
+                2.2f,
+                0.80f,
+                0.70f);
 
             Material crestMaterial = CreateMaterial(
                 "M_Upper_Overflow_Crest",
@@ -224,6 +256,16 @@ namespace Yueming.Water
                 6.3f,
                 0.32f,
                 3006);
+            Material outwardRipplesMaterial = CreateRippleMaterial(
+                "M_Lower_Outward_Ripples",
+                shader,
+                0.36f,
+                0.85f,
+                0.08f,
+                10.5f,
+                4.8f,
+                0.48f,
+                3005);
             Scene scene = SceneManager.GetActiveScene();
             if (!scene.isLoaded || scene.path != ScenePath)
                 scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -235,6 +277,7 @@ namespace Yueming.Water
             root.transform.rotation = Quaternion.identity;
             root.transform.localScale = Vector3.one;
             root.AddComponent<YuemingWaterFrameRate>();
+            YuemingWaterRippleDriver rippleDriver = root.AddComponent<YuemingWaterRippleDriver>();
 
             GameObject upper = CreateRenderer(
                 "01_UpperPool_Water",
@@ -248,6 +291,12 @@ namespace Yueming.Water
                 lowerMesh,
                 lowerMaterial,
                 new Vector3(0f, LowerPoolY, LowerPoolCenterZ));
+            GameObject outwardRipples = CreateRenderer(
+                "06_Lower_Outward_Ripples",
+                root.transform,
+                lowerMesh,
+                outwardRipplesMaterial,
+                new Vector3(0f, LowerPoolY + 0.007f, LowerPoolCenterZ));
             GameObject crest = CreateRenderer(
                 "03_Upper_Overflow_Crest",
                 root.transform,
@@ -260,6 +309,13 @@ namespace Yueming.Water
                 waterfallMesh,
                 waterfallMaterial,
                 new Vector3(0f, 0f, UpperPoolCenterZ));
+            GameObject waterfallCore = CreateRenderer(
+                "04b_UpperToLower_Waterfall_Core",
+                root.transform,
+                waterfallMesh,
+                waterfallCoreMaterial,
+                new Vector3(0f, 0.01f, UpperPoolCenterZ));
+            waterfallCore.transform.localScale = new Vector3(0.94f, 1f, 0.94f);
             GameObject impactFoam = CreateRenderer(
                 "05_LowerPool_Impact_Foam",
                 root.transform,
@@ -269,9 +325,15 @@ namespace Yueming.Water
 
             ConfigureRenderer(upper);
             ConfigureRenderer(lower);
+            ConfigureRenderer(outwardRipples);
             ConfigureRenderer(crest);
             ConfigureRenderer(waterfall);
+            ConfigureRenderer(waterfallCore);
             ConfigureRenderer(impactFoam);
+
+            SerializedObject rippleSo = new SerializedObject(rippleDriver);
+            rippleSo.FindProperty("impactSource").objectReferenceValue = impactFoam.transform;
+            rippleSo.ApplyModifiedPropertiesWithoutUndo();
 
             Camera camera = Camera.main ?? UnityEngine.Object.FindObjectOfType<Camera>();
             if (camera != null)

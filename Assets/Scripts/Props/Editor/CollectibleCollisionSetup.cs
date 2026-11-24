@@ -102,13 +102,10 @@ public static class CollectibleCollisionSetup
         string objectName = item.gameObject.name ?? string.Empty;
         string displayName = item.displayName ?? string.Empty;
 
+        // Toy/Plug/Bag use boxes (beverage-style) so the cat cannot climb MeshCollider tops.
         if (ContainsIgnoreCase(objectName, "Toy") ||
-            ContainsIgnoreCase(displayName, "Toy"))
-        {
-            return CollectibleCollisionBody.Approximation.Capsule;
-        }
-
-        if (ContainsIgnoreCase(objectName, "Plug") ||
+            ContainsIgnoreCase(displayName, "Toy") ||
+            ContainsIgnoreCase(objectName, "Plug") ||
             ContainsIgnoreCase(displayName, "Plug") ||
             ContainsIgnoreCase(objectName, "YellowBag") ||
             ContainsIgnoreCase(displayName, "Yellow Bag"))

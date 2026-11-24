@@ -23,6 +23,7 @@ public class CollectSfx : MonoBehaviour
     AudioClip _plug;
     AudioClip _yellowBag;
     bool _ready;
+    float _busyUntil;
 
     public static void EnsureExists()
     {
@@ -88,6 +89,17 @@ public class CollectSfx : MonoBehaviour
         Instance.PlayClip(Instance.ResolveClip(item));
     }
 
+    /// <summary>Seconds left on the most recent collect one-shot (0 if idle).</summary>
+    public static float RemainingSeconds
+    {
+        get
+        {
+            if (Instance == null)
+                return 0f;
+            return Mathf.Max(0f, Instance._busyUntil - Time.unscaledTime);
+        }
+    }
+
     void EnsureClipsLoaded()
     {
         if (_toy == null)
@@ -124,5 +136,8 @@ public class CollectSfx : MonoBehaviour
         if (_source == null || clip == null)
             return;
         _source.PlayOneShot(clip, volume);
+        float end = Time.unscaledTime + Mathf.Max(0.05f, clip.length);
+        if (end > _busyUntil)
+            _busyUntil = end;
     }
 }

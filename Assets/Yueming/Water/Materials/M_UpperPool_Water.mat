@@ -45,9 +45,9 @@ Material:
     - _WaveStrength: 0.025
     - _WaveWeight: 0.18
     m_Colors:
-    - _DeepColor: {r: 0.026999999, g: 0.0774, b: 0.13049996, a: 1}
-    - _FoamColor: {r: 0.62, g: 0.8, b: 0.82, a: 1}
+    - _DeepColor: {r: 0.12, g: 0.2, b: 0.22, a: 1}
+    - _FoamColor: {r: 0.9, g: 0.94, b: 0.93, a: 1}
     - _ImpactCenter: {r: 0.000000031035086, g: 0, b: 2.355, a: 0}
-    - _RippleColor: {r: 0.45, g: 0.68, b: 0.72, a: 1}
-    - _ShallowColor: {r: 0.12599996, g: 0.30099997, b: 0.40349996, a: 1}
+    - _RippleColor: {r: 0.7, g: 0.8, b: 0.78, a: 1}
+    - _ShallowColor: {r: 0.42, g: 0.55, b: 0.52, a: 1}
   m_BuildTextureStacks: []

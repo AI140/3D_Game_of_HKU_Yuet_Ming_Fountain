@@ -107,13 +107,30 @@ Shader "Yueming/Portable Water"
             {
                 v2f o;
                 float3 displaced = v.vertex.xyz;
-                if (_Mode > 0.5 && _Mode < 1.5)
+                if (_Mode < 0.5)
                 {
-                    float motion =
-                        sin(v.uv.y * 34.0 + _Time.y * _FlowSpeed * 2.2) *
-                        sin(v.uv.x * 21.0 - _Time.y * _FlowSpeed) *
-                        0.018;
-                    displaced += normalize(v.normal.xyz) * motion;
+                    // Gentle pool surface undulation (object-space XZ waves).
+                    float t = _Time.y * _WaveSpeed;
+                    float2 xz = v.vertex.xz;
+                    float w1 = sin(xz.x * _WaveScale * 3.15 + t * 2.15);
+                    float w2 = sin(xz.y * _WaveScale * 2.45 - t * 1.72);
+                    float w3 = sin((xz.x + xz.y) * _WaveScale * 1.55 + t * 1.28);
+                    float height =
+                        (w1 * 0.45 + w2 * 0.35 + w3 * 0.20) *
+                        _WaveStrength * 0.14;
+                    displaced.y += height;
+                }
+                else if (_Mode > 0.5 && _Mode < 1.5)
+                {
+                    // Keep motion column-based so displacement doesn't read as horizontal bands.
+                    float t = _Time.y * _FlowSpeed;
+                    float3 nrm = normalize(v.normal.xyz);
+                    float column = sin(v.uv.x * 42.0 + t * 0.35);
+                    float flutter = column * sin(v.uv.y * 6.5 - t * 3.4) * 0.018;
+                    float sway = sin(v.uv.x * 14.0 + t * 0.9) * (0.15 + v.uv.y * 0.55) * 0.014;
+                    displaced += nrm * flutter;
+                    displaced.x += sway * nrm.z;
+                    displaced.z -= sway * nrm.x;
                 }
 
                 o.pos = UnityObjectToClipPos(float4(displaced, 1.0));
@@ -205,20 +222,22 @@ Shader "Yueming/Portable Water"
                 color += ambient * 0.06;
                 color += _LightColor0.rgb * _Specular * 0.018;
 
-                float radialUV = length(i.uv);
+                // Ellipse meshes use centered UVs in about [-1,1]; clamp so
+                // malformed rim-only UVs cannot turn the whole pool into foam.
+                float radialUV = min(length(i.uv), 1.25);
                 float edgeFoam = smoothstep(0.88, 1.01, radialUV) * _EdgeFoam;
                 float impactFoam = exp(-impactDistance * 2.7) * (_ImpactFoam - 1.0);
                 impactFoam = saturate(impactFoam);
                 float rippleMask =
-                    pow(saturate(0.5 + 0.5 * outwardWave), 14.0) *
+                    pow(saturate(0.5 + 0.5 * outwardWave), 10.0) *
                     saturate(1.0 - impactDistance / max(0.01, _RippleFade)) *
                     _RippleStrength;
-                rippleMask *= smoothstep(0.18, 0.70, height);
-                color = lerp(color, _RippleColor.rgb, rippleMask * 0.24);
+                rippleMask *= smoothstep(0.12, 0.72, height);
+                color = lerp(color, _RippleColor.rgb, rippleMask * 0.38);
                 float foam = saturate(
                     edgeFoam +
                     impactFoam * 0.22 +
-                    rippleMask * 0.04);
+                    rippleMask * 0.08);
                 color = lerp(color, _FoamColor.rgb, foam);
 
                 float alpha = saturate(
@@ -226,7 +245,7 @@ Shader "Yueming/Portable Water"
                     fresnel * 0.05 +
                     edgeFoam * 0.14 +
                     impactFoam * 0.08 +
-                    rippleMask * 0.055);
+                    rippleMask * 0.08);
                 fixed4 result = fixed4(color, alpha);
                 UNITY_APPLY_FOG(i.fogCoord, result);
                 return result;
@@ -234,63 +253,72 @@ Shader "Yueming/Portable Water"
 
             fixed4 Waterfall(v2f i)
             {
+                // uv.x = along overflow arc (column), uv.y = top lip -> bottom.
+                // Streams are born at the upper-pool rim, then fall as vertical ribbons.
                 float time = _Time.y * _FlowSpeed;
-                float slowNoise = BrokenWaterNoise(
-                    float2(
-                        i.uv.x * _FlowScale * 0.24 + 5.7,
-                        i.uv.y * _FlowScale * 0.075 - time * 0.055));
-                float lateralPhase =
-                    i.uv.x * _FlowScale * 10.3 +
-                    (slowNoise - 0.5) * 8.0 +
-                    sin(i.uv.y * 3.2 - time * 0.12) * 0.65;
-                float streamField =
-                    0.5 + 0.5 * sin(
-                        lateralPhase +
-                        sin(lateralPhase * 0.37 + 1.4) * 0.82);
-                float streamMask = pow(saturate(streamField), 12.0);
-                float clusterMask = smoothstep(0.18, 0.76, slowNoise);
-                streamMask *= lerp(0.34, 1.0, clusterMask);
+                float contrast = max(1.5, _FlowContrast);
+                float fromLip = saturate(1.0 - i.uv.y / 0.12); // 1 at rim, 0 after leaving edge
 
-                float finePhase =
-                    lateralPhase * 2.73 +
-                    sin(i.uv.y * 9.0 - time * 0.72) * 1.15;
+                float columnWarp =
+                    (ValueNoise(float2(i.uv.x * _FlowScale * 0.35 + 3.1, 8.4)) - 0.5) * 0.45;
+                float columnCoord = i.uv.x * _FlowScale * 1.15 + columnWarp;
+                float streamPulse = 0.5 + 0.5 * sin(columnCoord * 6.2831853);
+                // Soft columns at the rim (overflow lip), sharpen into separate streams below.
+                float lipContrast = lerp(1.35, contrast, 1.0 - fromLip);
+                float streamMask = pow(saturate(streamPulse), lipContrast);
+                float columnGroup = 0.5 + 0.5 * sin(columnCoord * 2.15 + 0.7);
+                float groupKeep = lerp(0.72, 0.22, 1.0 - fromLip);
+                streamMask *= lerp(groupKeep, 1.0, pow(saturate(columnGroup), 1.35));
+                // Keep every ribbon attached to the 2F rim instead of fading at the top.
+                streamMask = max(streamMask, fromLip * pow(saturate(streamPulse), 1.2) * 0.85);
+
+                float fineCoord = columnCoord * 2.4 + 1.3;
                 float threadMask =
-                    pow(saturate(0.5 + 0.5 * sin(finePhase)), 18.0) * 0.42;
-                float sheetNoise = ValueNoise(
-                    float2(
-                        i.uv.x * _FlowScale * 0.31 + 13.1,
-                        i.uv.y * _FlowScale * 0.08 - time * 0.035));
-                float sheets = saturate(0.16 + sheetNoise * 0.26);
+                    pow(saturate(0.5 + 0.5 * sin(fineCoord * 6.2831853)), contrast * 1.6) * 0.7;
+                threadMask *= saturate(streamMask + fromLip * 0.35);
 
-                float edge = smoothstep(0.001, 0.010, i.uv.x) * smoothstep(0.001, 0.010, 1.0 - i.uv.x);
-                float topFoam = 1.0 - smoothstep(0.006, 0.060, i.uv.y);
-                float bottomFoam = smoothstep(0.89, 0.995, i.uv.y);
+                float fall = i.uv.y * (6.0 + _FlowScale * 0.35) - time * 1.35;
+                float beadA = pow(saturate(0.5 + 0.5 * sin(fall + columnCoord * 0.35)), 6.0);
+                float beadB = pow(
+                    saturate(0.5 + 0.5 * sin(fall * 1.7 + columnCoord * 1.1 + 2.0)),
+                    10.0) * 0.55;
+                float falling = saturate(beadA + beadB) * (1.0 - fromLip * 0.65);
+
+                float edge =
+                    smoothstep(0.0, 0.025, i.uv.x) *
+                    smoothstep(0.0, 0.025, 1.0 - i.uv.x);
+                float topFoam = fromLip * _TopFoam;
+                float bottomFoam = smoothstep(0.82, 0.995, i.uv.y);
+                float spray = bottomFoam * saturate(streamMask * 0.85 + threadMask * 0.35);
                 float foam = saturate(
-                    topFoam * (_TopFoam + streamMask * 0.08) +
-                    bottomFoam * _ImpactFoam +
-                    streamMask * 0.05 +
-                    threadMask * 0.05);
+                    topFoam +
+                    spray * _ImpactFoam +
+                    falling * streamMask * 0.18);
 
                 float3 viewDir = normalize(_WorldSpaceCameraPos.xyz - i.worldPos);
                 float facing = saturate(abs(dot(normalize(i.worldNormal), viewDir)));
                 float bodyMix = saturate(
-                    0.22 +
-                    sheets * 0.18 +
-                    streamMask * 0.18 +
-                    threadMask * 0.10);
+                    0.28 +
+                    streamMask * 0.38 +
+                    threadMask * 0.16 +
+                    falling * 0.18 +
+                    fromLip * 0.2 +
+                    spray * 0.08);
 
                 float3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, bodyMix);
-                color = lerp(color, _FoamColor.rgb, saturate(foam * 0.16));
-                color += _FoamColor.rgb * pow(facing, 5.0) * 0.028;
+                color = lerp(color, _FoamColor.rgb, saturate(foam * 0.3 + fromLip * 0.12));
+                color += _FoamColor.rgb * falling * streamMask * 0.1;
+                color += _FoamColor.rgb * pow(facing, 4.5) * 0.03;
 
                 float alpha = _Opacity * _WaterfallOpacity * edge;
                 alpha *= saturate(
-                    0.035 +
-                    streamMask * 0.58 +
-                    threadMask * 0.20 +
-                    topFoam * 0.14);
-                alpha *= smoothstep(0.0, 0.018, i.uv.y);
-                alpha *= 1.0 - smoothstep(0.97, 1.0, i.uv.y);
+                    streamMask * 0.82 +
+                    threadMask * 0.25 +
+                    falling * streamMask * 0.16 +
+                    fromLip * 0.55 +
+                    spray * 0.2);
+                // Do not fade the rim — streams must read as leaving the 2F edge.
+                alpha *= lerp(1.0, 0.2, smoothstep(0.93, 1.0, i.uv.y));
 
                 fixed4 result = fixed4(color, saturate(alpha));
                 UNITY_APPLY_FOG(i.fogCoord, result);

@@ -23,6 +23,8 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
     [SerializeField] Approximation collisionShape = Approximation.Box;
     [SerializeField, Min(0f)] float padding = 0.035f;
     [SerializeField] bool fitInEditMode = true;
+    [Tooltip("Toy/Plug: raise collision height above the cat stepOffset (scene uses 0.35; beverage uses ~0.85).")]
+    [SerializeField, Min(0f)] float minBlockWorldHeight = 0.9f;
 
     public Approximation CollisionShape => collisionShape;
     public float Padding => padding;
@@ -48,9 +50,42 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
         if (!TryGetRendererBounds(out Bounds bounds))
             return false;
 
-        return collisionShape == Approximation.Capsule
+        // Imported MeshColliders have climbable tops; beverage uses a clean box instead.
+        bool changed = DisableImportedMeshColliders();
+        changed |= collisionShape == Approximation.Capsule
             ? FitCapsule(bounds)
             : FitBox(bounds);
+        return changed;
+    }
+
+    bool IsToyOrPlug()
+    {
+        FindableItem item = GetComponent<FindableItem>();
+        string key = ((gameObject != null ? gameObject.name : "") + " " +
+                      (item != null ? item.displayName : "")).ToLowerInvariant();
+        return key.Contains("toy") || key.Contains("plug");
+    }
+
+    bool DisableImportedMeshColliders()
+    {
+        bool changed = false;
+        MeshCollider[] meshes = GetComponentsInChildren<MeshCollider>(true);
+        for (int i = 0; i < meshes.Length; i++)
+        {
+            MeshCollider mesh = meshes[i];
+            if (mesh == null)
+                continue;
+            if (mesh.enabled)
+            {
+                mesh.enabled = false;
+                changed = true;
+            }
+            if (Application.isPlaying)
+                Destroy(mesh);
+            else
+                MarkEdited(mesh);
+        }
+        return changed;
     }
 
     static bool IsSolidCollider(Collider collider)
@@ -79,13 +114,10 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
         string objectName = item.gameObject.name ?? string.Empty;
         string displayName = item.displayName ?? string.Empty;
 
+        // Toy uses a box (like beverage) — capsule-on-side is easy to step onto.
         if (objectName.IndexOf("Toy", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-            displayName.IndexOf("Toy", System.StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            return Approximation.Capsule;
-        }
-
-        if (objectName.IndexOf("Plug", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+            displayName.IndexOf("Toy", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+            objectName.IndexOf("Plug", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
             displayName.IndexOf("Plug", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
             objectName.IndexOf("Bag", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
             displayName.IndexOf("Bag", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -131,6 +163,7 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
     void OnValidate()
     {
         padding = Mathf.Max(0f, padding);
+        minBlockWorldHeight = Mathf.Max(0f, minBlockWorldHeight);
         ScheduleFit();
     }
 
@@ -192,7 +225,7 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
             box = gameObject.AddComponent<BoxCollider>();
 
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
-        if (capsule != null && capsule != box)
+        if (capsule != null)
             capsule.enabled = false;
 
         Vector3 lossyScale = AbsVector(transform.lossyScale);
@@ -201,6 +234,18 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
             (bounds.size.x + padding * 2f) / Mathf.Max(0.0001f, lossyScale.x),
             (bounds.size.y + padding * 2f) / Mathf.Max(0.0001f, lossyScale.y),
             (bounds.size.z + padding * 2f) / Mathf.Max(0.0001f, lossyScale.z));
+
+        // Expand upward only (object pose unchanged) so CC cannot step onto short props.
+        if (IsToyOrPlug() && minBlockWorldHeight > 0f)
+        {
+            float worldH = localSize.y * Mathf.Max(0.0001f, lossyScale.y);
+            if (worldH < minBlockWorldHeight)
+            {
+                float extraLocal = (minBlockWorldHeight - worldH) / Mathf.Max(0.0001f, lossyScale.y);
+                localSize.y += extraLocal;
+                localCenter.y += extraLocal * 0.5f;
+            }
+        }
 
         bool changed =
             !Approximately(box.center, localCenter) ||
@@ -224,7 +269,7 @@ public sealed class CollectibleCollisionBody : MonoBehaviour
             capsule = gameObject.AddComponent<CapsuleCollider>();
 
         BoxCollider box = GetComponent<BoxCollider>();
-        if (box != null && box != capsule)
+        if (box != null)
             box.enabled = false;
 
         Vector3 extents = bounds.size;

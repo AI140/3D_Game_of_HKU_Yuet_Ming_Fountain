@@ -14,7 +14,7 @@ public class GameHUD : MonoBehaviour
     [TextArea(3, 6)]
     public string descriptionTemplate =
         "You are a curious Tuxedo Cat visiting HKU Chong Yuet Ming Fountain.\n" +
-        "Find <color=#{1}>{0}</color> hidden items within <color=#{1}>5</color> minutes.";
+        "Find <color=#{1}>{0}</color> hidden items within <color=#{1}>3</color> minutes.";
     // Matches Pastel yellow CTA button accent.
     const string AccentYellowHex = "F5C542";
     [TextArea(2, 4)]
@@ -26,15 +26,29 @@ public class GameHUD : MonoBehaviour
     public float winFxFps = 20f;
     [Tooltip("Loop the win FX while the WIN panel stays open.")]
     public bool winFxLoop = true;
+    [Tooltip("FPS for the transparent Time's Up clip (Resources/UI/LoseFx).")]
+    public float loseFxFps = 20f;
+    [Tooltip("Loop the lose FX while the fail panel stays open.")]
+    public bool loseFxLoop = true;
+
+    static readonly Color EndCardCream = new Color(249f / 255f, 241f / 255f, 214f / 255f, 0.6f);
+    static readonly Color EndCardBlue = new Color(0.72f, 0.86f, 1f, 0.6f);
 
     Canvas _canvas;
     GameObject _titlePanel;
     CanvasGroup _titleCanvasGroup;
     GameObject _hudPanel;
     GameObject _endPanel;
-    Image _winFxImage;
+    Image _endFxImage;
+    RectTransform _endFxRt;
     Sprite[] _winFxFrames;
-    Coroutine _winFxCoroutine;
+    Sprite[] _loseFxFrames;
+    const float EndFxBaseW = 420f * 1.5f;
+    const float EndFxBaseH = 236f * 1.5f;
+    Sprite[] _activeEndFxFrames;
+    float _activeEndFxFps = 20f;
+    bool _activeEndFxLoop;
+    Coroutine _endFxCoroutine;
     Text _titleDescription;
     Text _titleFindCount; // yellow accent digit only (Outline/Shadow on this alone)
     Text _promptText;
@@ -42,8 +56,14 @@ public class GameHUD : MonoBehaviour
     Text _timerText;
     Text _endTitle;
     Text _endSubtitle;
+    GameObject _winItemsRoot;
+    Image[] _winItemIconImages;
+    GameObject _endCard;
+    Image _endCardImage;
+    GameObject _starCover;
     Button _startButton;
     Button _restartButton;
+    Image _restartButtonImage;
     Font _titleFont;
     Font _bodyFont;
     Sprite _titleLogo;
@@ -54,8 +74,17 @@ public class GameHUD : MonoBehaviour
     Sprite _btnRestart;
     Sprite _btnRestartHover;
     Sprite _btnRestartPressed;
+    Sprite _btnLoseRestart;
+    Sprite _btnLoseRestartHover;
+    Sprite _btnLoseRestartPressed;
     Sprite _panelMain;
     Sprite _panelPopup;
+    Sprite _panelVictory;
+    Sprite _winItemSlot;
+    Sprite _winItemFrame;
+    Sprite _notFoundIcon;
+    Sprite[] _winItemIcons;
+    Sprite[] _winItemCardSprites;
     Sprite _chipHud;
     Sprite _chipTimer;
     Sprite _chipTimerUrgent;
@@ -84,14 +113,14 @@ public class GameHUD : MonoBehaviour
     string _promptMessage = "";
     bool _promptVisible;
     string _progressMessage = "Found: 0/1";
-    string _timerMessage = "5:00";
+    string _timerMessage = "3:00";
 
     public bool IsTitleVisible => _showTitle;
 
     static string FormatDescriptionPlain(int requiredCount)
     {
         return "You are a curious Tuxedo Cat visiting HKU Chong Yuet Ming Fountain.\n" +
-               "Find " + requiredCount + " hidden items within 5 minutes.";
+               "Find " + requiredCount + " hidden items within 3 minutes.";
     }
 
     void SetDescriptionCounts(int requiredCount)
@@ -137,11 +166,28 @@ public class GameHUD : MonoBehaviour
         Vector4 ctaBorder = new Vector4(40f, 42f, 40f, 40f);
         Vector4 primaryBorder = new Vector4(32f, 34f, 32f, 32f);
 
-        // Floating panels (soft drop shadow) for both intro + win — no modal top color bar.
+        // Floating panels (soft drop shadow) for intro; victory panel for win screen.
         _panelMain = LoadUiSprite("UI/PastelPop/Panels/panel_floating_9slice", floatBorder)
                      ?? LoadUiSprite("UI/PastelPop/Panels/panel_standard_9slice", fillBorder)
                      ?? LoadUiSprite("UI/PastelPop/Panels/panel_standard_fill_9slice", fillBorder);
         _panelPopup = _panelMain;
+        // Coral-header victory panel (peach bar recolored to match PLAY AGAIN).
+        _panelVictory = LoadUiSprite("UI/PastelPop/Panels/panel_victory_coral", Vector4.zero)
+                        ?? LoadUiSprite("UI/PastelPop/Panels/panel_victory", Vector4.zero)
+                        ?? _panelMain;
+        _winItemSlot = LoadUiSprite("UI/PastelPop/Cards/card_daily_reward_default", Vector4.zero)
+                       ?? LoadUiSprite("UI/PastelPop/Cards/card_reward", Vector4.zero)
+                       ?? LoadUiSprite("UI/PastelPop/HUD/notification_container_mint_9slice", new Vector4(48f, 36f, 48f, 36f))
+                       ?? _panelMain;
+        _winItemCardSprites = null;
+        _winItemIcons = new[]
+        {
+            LoadUiSprite("UI/WinItems/win_item_toy", Vector4.zero),
+            LoadUiSprite("UI/WinItems/win_item_beverage", Vector4.zero),
+            LoadUiSprite("UI/WinItems/win_item_plug", Vector4.zero),
+            LoadUiSprite("UI/WinItems/win_item_yellowbag", Vector4.zero)
+        };
+        _notFoundIcon = LoadUiSprite("UI/WinItems/win_item_not_found", Vector4.zero);
 
         _btnPrimary = LoadUiSprite("UI/PastelPop/Buttons/button_cta_yellow_default", ctaBorder)
                       ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_yellow_lg_default", primaryBorder);
@@ -159,6 +205,13 @@ public class GameHUD : MonoBehaviour
                            ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_hover", primaryBorder);
         _btnRestartPressed = LoadUiSprite("UI/PastelPop/Buttons/button_cta_coral_pressed", ctaBorder)
                              ?? LoadUiSprite("UI/PastelPop/Buttons/button_primary_coral_lg_pressed", primaryBorder);
+        _btnLoseRestart = LoadUiSprite("UI/PastelPop/Buttons/button_primary_blue_lg_default", primaryBorder)
+                          ?? _btnSecondary
+                          ?? _btnPrimary;
+        _btnLoseRestartHover = LoadUiSprite("UI/PastelPop/Buttons/button_primary_blue_lg_hover", primaryBorder)
+                               ?? _btnLoseRestart;
+        _btnLoseRestartPressed = LoadUiSprite("UI/PastelPop/Buttons/button_primary_blue_lg_pressed", primaryBorder)
+                                 ?? _btnLoseRestart;
 
         // Pastel Pop HUD: white clock timer + light-blue wave/flag counter.
         Vector4 notifBorder = new Vector4(48f, 36f, 48f, 36f);
@@ -199,16 +252,16 @@ public class GameHUD : MonoBehaviour
         if (_chipProgress == null)
             _chipProgress = _btnSecondary ?? _chipHud;
 
-        _winFxFrames = LoadWinFxFrames();
+        _winFxFrames = LoadFxFrames("UI/WinFx");
+        _loseFxFrames = LoadFxFrames("UI/LoseFx");
     }
 
-    static Sprite[] LoadWinFxFrames()
+    static Sprite[] LoadFxFrames(string resourcesFolder)
     {
-        Texture2D[] textures = Resources.LoadAll<Texture2D>("UI/WinFx");
+        Texture2D[] textures = Resources.LoadAll<Texture2D>(resourcesFolder);
         if (textures == null || textures.Length == 0)
         {
-            // Also try Sprite imports if Unity already converted them.
-            Sprite[] sprites = Resources.LoadAll<Sprite>("UI/WinFx");
+            Sprite[] sprites = Resources.LoadAll<Sprite>(resourcesFolder);
             if (sprites == null || sprites.Length == 0)
                 return System.Array.Empty<Sprite>();
             System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
@@ -376,7 +429,7 @@ public class GameHUD : MonoBehaviour
             _hudPanel.transform, "TimerChip", _chipTimer,
             new Vector2(0.68f, hudTopY), new Vector2(300f, 78f),
             new Color(1f, 1f, 1f, HudChipOpacity));
-        _timerText = CreateText(_timerChipImage.transform, "Timer", "5:00", 34, TextAnchor.MiddleCenter, FontStyle.Normal, hudFont);
+        _timerText = CreateText(_timerChipImage.transform, "Timer", "3:00", 34, TextAnchor.MiddleCenter, FontStyle.Normal, hudFont);
         StretchLabelInParent(_timerText, xNudge: 18f, yNudge: 0f, byGeometry: false);
         _timerText.color = Color.black;
 
@@ -393,62 +446,75 @@ public class GameHUD : MonoBehaviour
         StretchFull(_endPanel.GetComponent<RectTransform>());
         _endPanel.SetActive(false);
 
-        // Win stack: FX at 2.25× original half-size; lift stack up by half of bottom margin.
+        // Cream floating panel + WIN FX + PLAY AGAIN — stack vertically centered.
         Font endFont = _titleFont != null ? _titleFont : _bodyFont;
-        Color endStoryColor = new Color(0.22f, 0.28f, 0.42f, 1f);
-        const float winFxW = 360f * 1.5f * 1.5f;
-        const float winFxH = 203f * 1.5f * 1.5f;
-        const float cardHeightNorm = 0.18f;
-        const float gapFxCardNorm = 0.02f;
-        const float cardToButtonCenterNorm = 0.07f; // same as title card → START
+        Color endStoryColor = new Color(0.18f, 0.18f, 0.20f, 1f);
         const float buttonH = 96f;
-        float winFxNorm = winFxH / 1080f;
-        float buttonHalfNorm = (buttonH * 0.5f) / 1080f;
-        float groupHeight = winFxNorm + gapFxCardNorm + cardHeightNorm + cardToButtonCenterNorm + buttonHalfNorm;
-        float groupBottom = (1f - groupHeight) * 0.5f;
-        float lift = groupBottom * 0.5f; // blue card (+ stack) up by half remaining bottom gap
-        float cardMinY = groupBottom + buttonHalfNorm + cardToButtonCenterNorm + lift;
-        float cardMaxY = cardMinY + cardHeightNorm;
-        float restartY = cardMinY - cardToButtonCenterNorm;
+        // Stack uses fail-page FX size (1/4 overlap). Win FX is enlarged separately in LayoutEndFx.
+        const float cardHNorm = 0.40f;
+        // Was 0.18–0.82 (width 0.64); shorten horizontally by 1/3 → width 0.64×2/3.
+        const float endCardHalfW = 0.64f * (2f / 3f) * 0.5f;
+        const float cardToButtonGapNorm = 0.055f;
+        float endFxAboveNorm = (EndFxBaseH * (3f / 4f)) / 1080f;
+        float buttonNorm = buttonH / 1080f;
+        float stackH = endFxAboveNorm + cardHNorm + cardToButtonGapNorm + buttonNorm;
+        float stackBottom = (1f - stackH) * 0.5f;
+        float cardMinY = stackBottom + buttonNorm + cardToButtonGapNorm;
+        float cardMaxY = cardMinY + cardHNorm;
+        float restartY = stackBottom + buttonNorm * 0.5f;
 
-        GameObject endCard = CreateSpritePanel(
+        // End card tint swapped at ShowWin / ShowTimesUp (cream vs intro blue).
+        _endCard = CreateSpritePanel(
             _endPanel.transform,
             "EndCard",
             _panelMain,
-            new Color(0.72f, 0.86f, 1f, 0.6f));
-        RectTransform endCardRt = endCard.GetComponent<RectTransform>();
-        endCardRt.anchorMin = new Vector2(0.30f, cardMinY);
-        endCardRt.anchorMax = new Vector2(0.70f, cardMaxY);
+            EndCardCream);
+        RectTransform endCardRt = _endCard.GetComponent<RectTransform>();
+        endCardRt.anchorMin = new Vector2(0.5f - endCardHalfW, cardMinY);
+        endCardRt.anchorMax = new Vector2(0.5f + endCardHalfW, cardMaxY);
         endCardRt.offsetMin = Vector2.zero;
         endCardRt.offsetMax = Vector2.zero;
+        _endCardImage = _endCard.GetComponent<Image>();
+        if (_panelMain != null)
+        {
+            _endCardImage.type = Image.Type.Sliced;
+            _endCardImage.preserveAspect = false;
+        }
+        _endCardImage.raycastTarget = false;
 
-        GameObject winFxGo = new GameObject("WinFx", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        winFxGo.transform.SetParent(_endPanel.transform, false);
-        RectTransform winFxRt = winFxGo.GetComponent<RectTransform>();
-        winFxRt.anchorMin = new Vector2(0.5f, cardMaxY);
-        winFxRt.anchorMax = new Vector2(0.5f, cardMaxY);
-        winFxRt.pivot = new Vector2(0.5f, 0f);
-        winFxRt.sizeDelta = new Vector2(winFxW, winFxH);
-        winFxRt.anchoredPosition = new Vector2(0f, gapFxCardNorm * 1080f);
-        _winFxImage = winFxGo.GetComponent<Image>();
-        _winFxImage.color = Color.white;
-        _winFxImage.preserveAspect = true;
-        _winFxImage.raycastTarget = false;
-        _winFxImage.enabled = false;
-        winFxGo.SetActive(false);
+        // Dynamic WIN / Time's Up title — default = fail layout (1/4 overlap); win overrides in LayoutEndFx.
+        GameObject endFxGo = new GameObject("EndFx", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        endFxGo.transform.SetParent(_endPanel.transform, false);
+        _endFxRt = endFxGo.GetComponent<RectTransform>();
+        _endFxRt.anchorMin = new Vector2(0.5f, cardMaxY);
+        _endFxRt.anchorMax = new Vector2(0.5f, cardMaxY);
+        _endFxRt.pivot = new Vector2(0.5f, 0f);
+        LayoutEndFx(isWin: false);
+        _endFxImage = endFxGo.GetComponent<Image>();
+        _endFxImage.color = Color.white;
+        _endFxImage.preserveAspect = true;
+        _endFxImage.raycastTarget = false;
+        _endFxImage.enabled = false;
+        endFxGo.SetActive(false);
 
-        _endTitle = CreateText(endCard.transform, "EndTitle", "WIN", 36, TextAnchor.MiddleCenter, FontStyle.Normal, endFont);
-        SetAnchors(_endTitle.GetComponent<RectTransform>(), 0.06f, 0.52f, 0.94f, 0.92f);
+        _starCover = null;
+
+        // Fallback title (Time's Up / no FX). Hidden on win when FX plays.
+        _endTitle = CreateText(_endCard.transform, "EndTitle", "WIN", 48, TextAnchor.MiddleCenter, FontStyle.Normal, endFont);
+        SetAnchors(_endTitle.GetComponent<RectTransform>(), 0.08f, 0.78f, 0.92f, 0.96f);
         _endTitle.color = endStoryColor;
+        _endTitle.raycastTarget = false;
+        _endTitle.gameObject.SetActive(false);
 
-        // Same Titan One + story color as intro description.
-        _endSubtitle = CreateText(endCard.transform, "EndSubtitle", "", 32, TextAnchor.MiddleCenter, FontStyle.Normal, endFont);
-        SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.06f, 0.12f, 0.94f, 0.88f);
+        _endSubtitle = CreateText(_endCard.transform, "EndSubtitle", "", 28, TextAnchor.MiddleCenter, FontStyle.Normal, endFont);
+        SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.08f, 0.10f, 0.92f, 0.90f);
         _endSubtitle.color = endStoryColor;
         _endSubtitle.horizontalOverflow = HorizontalWrapMode.Wrap;
         _endSubtitle.verticalOverflow = VerticalWrapMode.Overflow;
+        _endSubtitle.gameObject.SetActive(false);
 
-        // Outside the blue card, below it — same size/font as yellow START.
+        BuildWinItemsGrid(_endCard.transform);
+
         _restartButton = CreateKenneyButton(
             _endPanel.transform,
             "RestartButton",
@@ -461,11 +527,121 @@ public class GameHUD : MonoBehaviour
             _btnRestartHover,
             _btnRestartPressed,
             labelColor: new Color(0.12f, 0.12f, 0.14f, 1f));
+        _restartButtonImage = _restartButton != null ? _restartButton.targetGraphic as Image : null;
         _restartButton.onClick.AddListener(() =>
         {
             if (GameManager.Instance != null)
                 GameManager.Instance.RestartGame();
         });
+    }
+
+    void BuildWinItemsGrid(Transform endCard)
+    {
+        Font countFont = _titleFont != null ? _titleFont : _bodyFont;
+        _winItemsRoot = new GameObject("WinItems", typeof(RectTransform));
+        _winItemsRoot.transform.SetParent(endCard, false);
+        RectTransform rootRt = _winItemsRoot.GetComponent<RectTransform>();
+        // Bottom inset 1.5× prior (0.06→0.09). Side inset matches tight right ×1 margin.
+        SetAnchors(rootRt, 0.05f, 0.09f, 0.95f, 0.78f);
+
+        string[] names = { "Toy", "Beverage", "Plug", "YellowBag" };
+        // 2×2 — each cell centers [frame][×1] as one unit so
+        // left-icon↔panel-left == right-×1↔panel-right.
+        Vector2[] mins =
+        {
+            new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 0f), new Vector2(0.5f, 0f)
+        };
+        Vector2[] maxs =
+        {
+            new Vector2(0.5f, 1f), new Vector2(1f, 1f),
+            new Vector2(0.5f, 0.5f), new Vector2(1f, 0.5f)
+        };
+
+        const float frameSize = 168f;
+        const float countWidth = 72f;
+        const float gap = 12f;
+        const float clusterW = frameSize + gap + countWidth;
+        _winItemIconImages = new Image[4];
+        for (int i = 0; i < 4; i++)
+        {
+            Sprite icon = (_winItemIcons != null && i < _winItemIcons.Length) ? _winItemIcons[i] : null;
+
+            GameObject cell = new GameObject("Item_" + names[i], typeof(RectTransform));
+            cell.transform.SetParent(_winItemsRoot.transform, false);
+            RectTransform cellRt = cell.GetComponent<RectTransform>();
+            cellRt.anchorMin = mins[i];
+            cellRt.anchorMax = maxs[i];
+            cellRt.offsetMin = Vector2.zero;
+            cellRt.offsetMax = Vector2.zero;
+
+            GameObject cluster = new GameObject("Cluster", typeof(RectTransform));
+            cluster.transform.SetParent(cell.transform, false);
+            RectTransform clusterRt = cluster.GetComponent<RectTransform>();
+            clusterRt.anchorMin = new Vector2(0.5f, 0.5f);
+            clusterRt.anchorMax = new Vector2(0.5f, 0.5f);
+            clusterRt.pivot = new Vector2(0.5f, 0.5f);
+            clusterRt.anchoredPosition = Vector2.zero;
+            clusterRt.sizeDelta = new Vector2(clusterW, frameSize);
+
+            GameObject frame = new GameObject("Frame", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            frame.transform.SetParent(cluster.transform, false);
+            RectTransform frameRt = frame.GetComponent<RectTransform>();
+            frameRt.anchorMin = new Vector2(0f, 0.5f);
+            frameRt.anchorMax = new Vector2(0f, 0.5f);
+            frameRt.pivot = new Vector2(0f, 0.5f);
+            frameRt.anchoredPosition = Vector2.zero;
+            frameRt.sizeDelta = new Vector2(frameSize, frameSize);
+
+            Image frameImg = frame.GetComponent<Image>();
+            frameImg.raycastTarget = false;
+            frameImg.color = Color.white;
+            if (_winItemFrame != null)
+            {
+                frameImg.sprite = _winItemFrame;
+                frameImg.type = Image.Type.Sliced;
+                frameImg.fillCenter = false;
+            }
+            else
+            {
+                frameImg.color = new Color(1f, 1f, 1f, 0.02f);
+                Outline outline = frame.AddComponent<Outline>();
+                outline.effectColor = new Color(0.12f, 0.12f, 0.14f, 1f);
+                outline.effectDistance = new Vector2(3.5f, -3.5f);
+            }
+
+            GameObject iconGo = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            iconGo.transform.SetParent(frame.transform, false);
+            RectTransform iconRt = iconGo.GetComponent<RectTransform>();
+            iconRt.anchorMin = Vector2.zero;
+            iconRt.anchorMax = Vector2.one;
+            iconRt.offsetMin = new Vector2(14f, 14f);
+            iconRt.offsetMax = new Vector2(-14f, -14f);
+            Image iconImg = iconGo.GetComponent<Image>();
+            iconImg.raycastTarget = false;
+            iconImg.preserveAspect = true;
+            iconImg.color = Color.white;
+            if (icon != null)
+            {
+                iconImg.sprite = icon;
+                iconImg.type = Image.Type.Simple;
+            }
+            else
+            {
+                iconImg.enabled = false;
+            }
+            _winItemIconImages[i] = iconImg;
+
+            Text count = CreateText(cluster.transform, "Count", "× 1", 48, TextAnchor.MiddleLeft, FontStyle.Normal, countFont);
+            count.color = new Color(0.12f, 0.12f, 0.14f, 1f);
+            count.raycastTarget = false;
+            RectTransform countRt = count.GetComponent<RectTransform>();
+            countRt.anchorMin = new Vector2(0f, 0.5f);
+            countRt.anchorMax = new Vector2(0f, 0.5f);
+            countRt.pivot = new Vector2(0f, 0.5f);
+            countRt.anchoredPosition = new Vector2(frameSize + gap, 0f);
+            countRt.sizeDelta = new Vector2(countWidth, 56f);
+        }
     }
 
     void Update()
@@ -602,7 +778,7 @@ public class GameHUD : MonoBehaviour
         _showEnd = false;
         _titleFadingOut = false;
         BuildIfNeeded();
-        StopWinFx();
+        StopEndFx();
         SetDescriptionCounts(_requiredCount);
         if (_titlePanel != null)
             _titlePanel.SetActive(true);
@@ -627,7 +803,7 @@ public class GameHUD : MonoBehaviour
         _showHud = true;
         _showEnd = false;
         BuildIfNeeded();
-        StopWinFx();
+        StopEndFx();
         if (_titlePanel != null)
             _titlePanel.SetActive(false);
         if (_titleCanvasGroup != null)
@@ -700,26 +876,42 @@ public class GameHUD : MonoBehaviour
             _hudPanel.SetActive(false);
         if (_endPanel != null)
             _endPanel.SetActive(true);
-        Color storyColor = new Color(0.22f, 0.28f, 0.42f, 1f);
+
+        ApplyEndSkin(true);
+        LayoutEndFx(isWin: true);
+        RefreshEndItemIcons(null); // all found icons
+
+        Color storyColor = new Color(0.18f, 0.18f, 0.20f, 1f);
+        bool hasFx = _winFxFrames != null && _winFxFrames.Length > 0;
         if (_endTitle != null)
         {
-            // Win FX already contains the "WIN!" badge — hide duplicate title text.
-            bool hasFx = _winFxFrames != null && _winFxFrames.Length > 0;
             _endTitle.text = hasFx ? "" : "WIN";
+            _endTitle.fontSize = 48;
             _endTitle.color = storyColor;
             _endTitle.gameObject.SetActive(!hasFx);
         }
         if (_endSubtitle != null)
-        {
-            _endSubtitle.text = "You found " + found + "/" + total + " items!";
-            _endSubtitle.color = storyColor;
-            // Fill the short card when the FX badge is the header.
-            SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.06f, 0.12f, 0.94f, 0.88f);
-        }
-        PlayWinFx();
+            _endSubtitle.gameObject.SetActive(false);
+        if (_starCover != null)
+            _starCover.SetActive(true);
+        if (_winItemsRoot != null)
+            _winItemsRoot.SetActive(true);
+        if (hasFx)
+            PlayEndFx(_winFxFrames, winFxFps, winFxLoop);
+        else
+            StopEndFx();
+        EndResultSfx.PlayWin();
     }
 
     public void ShowTimesUp(int found, int total)
+    {
+        bool[] slotFound = GameManager.Instance != null
+            ? GameManager.Instance.GetSlotFoundFlags()
+            : new bool[4];
+        ShowTimesUp(found, total, slotFound);
+    }
+
+    public void ShowTimesUp(int found, int total, bool[] slotFound)
     {
         _showTitle = false;
         _showHud = false;
@@ -728,69 +920,166 @@ public class GameHUD : MonoBehaviour
         _endFound = found;
         _endTotal = total;
         BuildIfNeeded();
-        StopWinFx();
         if (_titlePanel != null)
             _titlePanel.SetActive(false);
         if (_hudPanel != null)
             _hudPanel.SetActive(false);
         if (_endPanel != null)
             _endPanel.SetActive(true);
-        Color storyColor = new Color(0.22f, 0.28f, 0.42f, 1f);
+
+        ApplyEndSkin(false);
+        LayoutEndFx(isWin: false);
+        RefreshEndItemIcons(slotFound);
+
+        Color storyColor = new Color(0.18f, 0.18f, 0.20f, 1f);
+        bool hasFx = _loseFxFrames != null && _loseFxFrames.Length > 0;
         if (_endTitle != null)
         {
-            _endTitle.text = "Time's Up";
+            _endTitle.text = hasFx ? "" : "Time's Up";
+            _endTitle.fontSize = 36;
             _endTitle.color = storyColor;
-            _endTitle.gameObject.SetActive(true);
+            _endTitle.gameObject.SetActive(!hasFx);
         }
         if (_endSubtitle != null)
+            _endSubtitle.gameObject.SetActive(false);
+        if (_winItemsRoot != null)
+            _winItemsRoot.SetActive(true);
+        if (_starCover != null)
+            _starCover.SetActive(true);
+        if (hasFx)
+            PlayEndFx(_loseFxFrames, loseFxFps, loseFxLoop);
+        else
+            StopEndFx();
+        EndResultSfx.PlayLose();
+    }
+
+    void LayoutEndFx(bool isWin)
+    {
+        if (_endFxRt == null)
+            return;
+        // Win: ×1.2 and ~2/5 overlap. Fail: original size and 1/4 overlap.
+        float scale = isWin ? 1.2f : 1f;
+        float overlap = isWin ? (2f / 5f) : (1f / 4f);
+        float w = EndFxBaseW * scale;
+        float h = EndFxBaseH * scale;
+        _endFxRt.sizeDelta = new Vector2(w, h);
+        _endFxRt.anchoredPosition = new Vector2(0f, -h * overlap);
+    }
+
+    void ApplyEndSkin(bool isWin)
+    {
+        if (_endCardImage != null)
+            _endCardImage.color = isWin ? EndCardCream : EndCardBlue;
+
+        if (_restartButtonImage == null && _restartButton != null)
+            _restartButtonImage = _restartButton.targetGraphic as Image;
+
+        Sprite normal = isWin ? _btnRestart : _btnLoseRestart;
+        Sprite hover = isWin ? _btnRestartHover : _btnLoseRestartHover;
+        Sprite pressed = isWin ? _btnRestartPressed : _btnLoseRestartPressed;
+        if (_restartButtonImage != null && normal != null)
         {
-            _endSubtitle.text = "Found " + found + "/" + total + ". Try again!";
-            _endSubtitle.color = storyColor;
-            SetAnchors(_endSubtitle.GetComponent<RectTransform>(), 0.06f, 0.10f, 0.94f, 0.50f);
+            _restartButtonImage.sprite = normal;
+            _restartButtonImage.type = Image.Type.Sliced;
+            _restartButtonImage.color = Color.white;
+        }
+        if (_restartButton != null)
+        {
+            SpriteState state = _restartButton.spriteState;
+            state.highlightedSprite = hover;
+            state.pressedSprite = pressed;
+            _restartButton.spriteState = state;
+            _restartButton.transition = (hover != null || pressed != null)
+                ? Selectable.Transition.SpriteSwap
+                : Selectable.Transition.ColorTint;
         }
     }
 
-    void PlayWinFx()
+    void RefreshEndItemIcons(bool[] slotFound)
     {
-        if (_winFxFrames == null || _winFxFrames.Length == 0 || _winFxImage == null)
+        if (_winItemIconImages == null)
+            return;
+        for (int i = 0; i < _winItemIconImages.Length; i++)
+        {
+            Image img = _winItemIconImages[i];
+            if (img == null)
+                continue;
+            bool found = slotFound == null || (i < slotFound.Length && slotFound[i]);
+            Sprite sprite = found
+                ? (_winItemIcons != null && i < _winItemIcons.Length ? _winItemIcons[i] : null)
+                : _notFoundIcon;
+            if (sprite != null)
+            {
+                img.enabled = true;
+                img.sprite = sprite;
+                img.type = Image.Type.Simple;
+                img.preserveAspect = true;
+            }
+            else
+            {
+                img.enabled = false;
+            }
+        }
+    }
+
+    void PlayEndFx(Sprite[] frames, float fps, bool loop)
+    {
+        if (frames == null || frames.Length == 0 || _endFxImage == null)
             return;
 
-        StopWinFx();
-        _winFxImage.gameObject.SetActive(true);
-        _winFxImage.enabled = true;
-        // Keep FX above the card visually, but not covering the PLAY AGAIN button.
-        _winFxImage.transform.SetAsLastSibling();
-        _winFxCoroutine = StartCoroutine(PlayWinFxRoutine());
+        StopEndFx();
+        _activeEndFxFrames = frames;
+        _activeEndFxFps = fps;
+        _activeEndFxLoop = loop;
+        _endFxImage.gameObject.SetActive(true);
+        _endFxImage.enabled = true;
+        _endFxImage.raycastTarget = false;
+        _endFxImage.transform.SetAsLastSibling();
+        BringRestartButtonToFront();
+        _endFxCoroutine = StartCoroutine(PlayEndFxRoutine());
     }
 
-    void StopWinFx()
+    void BringRestartButtonToFront()
     {
-        if (_winFxCoroutine != null)
+        if (_restartButton == null)
+            return;
+        _restartButton.interactable = true;
+        _restartButton.transform.SetAsLastSibling();
+        if (_restartButtonImage != null)
+            _restartButtonImage.raycastTarget = true;
+    }
+
+    void StopEndFx()
+    {
+        if (_endFxCoroutine != null)
         {
-            StopCoroutine(_winFxCoroutine);
-            _winFxCoroutine = null;
+            StopCoroutine(_endFxCoroutine);
+            _endFxCoroutine = null;
         }
-        if (_winFxImage != null)
+        _activeEndFxFrames = null;
+        if (_endFxImage != null)
         {
-            _winFxImage.enabled = false;
-            _winFxImage.sprite = null;
-            _winFxImage.gameObject.SetActive(false);
+            _endFxImage.enabled = false;
+            _endFxImage.sprite = null;
+            _endFxImage.gameObject.SetActive(false);
         }
     }
 
-    IEnumerator PlayWinFxRoutine()
+    IEnumerator PlayEndFxRoutine()
     {
-        float frameTime = 1f / Mathf.Max(1f, winFxFps);
+        float frameTime = 1f / Mathf.Max(1f, _activeEndFxFps);
         do
         {
-            for (int i = 0; i < _winFxFrames.Length; i++)
+            if (_activeEndFxFrames == null || _activeEndFxFrames.Length == 0)
+                yield break;
+            for (int i = 0; i < _activeEndFxFrames.Length; i++)
             {
-                if (_winFxImage == null)
+                if (_endFxImage == null)
                     yield break;
-                _winFxImage.sprite = _winFxFrames[i];
+                _endFxImage.sprite = _activeEndFxFrames[i];
                 yield return new WaitForSecondsRealtime(frameTime);
             }
-        } while (winFxLoop && _showEnd && _endIsWin);
+        } while (_activeEndFxLoop && _showEnd);
     }
 
     void InvokeStart()
@@ -873,7 +1162,7 @@ public class GameHUD : MonoBehaviour
         CreateFindSegment(row.transform, "FindPrefix", "Find ", 32, storyFont, storyColor, accented: false);
         _titleFindCount = CreateFindSegment(row.transform, "FindCount", "4", 38, storyFont, accent, accented: true);
         CreateFindSegment(row.transform, "FindMid", " hidden items within ", 32, storyFont, storyColor, accented: false);
-        CreateFindSegment(row.transform, "FindFive", "5", 38, storyFont, accent, accented: true);
+        CreateFindSegment(row.transform, "FindMinutes", "3", 38, storyFont, accent, accented: true);
         CreateFindSegment(row.transform, "FindSuffix", " minutes.", 32, storyFont, storyColor, accented: false);
     }
 
@@ -1348,12 +1637,19 @@ public class GameHUD : MonoBehaviour
             if (!show)
                 continue;
             bool filled = i < found;
-            Sprite sp = filled
-                ? (_dotFound != null ? _dotFound : _dotEmpty)
-                : (_dotEmpty != null ? _dotEmpty : _dotFound);
-            if (sp != null)
-                img.sprite = sp;
-            img.color = Color.white;
+            // Prefer yellow found sprite; if missing, tint the empty circle AccentYellow.
+            if (filled && _dotFound != null)
+            {
+                img.sprite = _dotFound;
+                img.color = Color.white;
+            }
+            else
+            {
+                img.sprite = _dotEmpty != null ? _dotEmpty : _dotFound;
+                img.color = filled
+                    ? new Color(0xF5 / 255f, 0xC5 / 255f, 0x42 / 255f, 1f)
+                    : Color.white;
+            }
         }
     }
 
