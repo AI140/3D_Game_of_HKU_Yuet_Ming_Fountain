@@ -25,17 +25,17 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 4bd8fda7356944219adc8ba8334a92a1, type: 3}
+        m_Texture: {fileID: 2800000, guid: 941c9b05b98b84151a3506068c8a1829, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Exposure: 1.05
+    - _Exposure: 0.85
     - _ImageType: 0
     - _Layout: 0
     - _Mapping: 1
     - _MirrorOnBack: 0
     - _Rotation: 40
     m_Colors:
-    - _Tint: {r: 0.5, g: 0.5, b: 0.5, a: 0.5}
+    - _Tint: {r: 0.51, g: 0.47, b: 0.52, a: 0.5}
   m_BuildTextureStacks: []
