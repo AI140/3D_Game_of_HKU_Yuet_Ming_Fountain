@@ -1,13 +1,13 @@
 fileFormatVersion: 2
-guid: CyhLvXz5AnxG31duD/oElquKPHd9PL+akz93kcBYpBOb+JTbTZ9xPl8=
+guid: DS9LtX+kBShZpTUkyuhBvRId8bf0xOo1hqqbChkMduGpLI89JNCX/wY=
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
   serializedVersion: 14
   mipmaps:
     mipMapMode: 0
-    enableMipMap: 0
-    sRGBTexture: 1
+    enableMipMap: 1
+    sRGBTexture: 0
     linearTexture: 0
     fadeOut: 0
     borderMipMap: 0
@@ -57,7 +57,7 @@ TextureImporter:
   alphaUsage: 1
   alphaIsTransparency: 0
   spriteTessellationDetail: -1
-  textureType: 0
+  textureType: 1
   textureShape: 1
   singleChannelComponent: 0
   flipbookRows: 1
@@ -72,7 +72,7 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 3
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 4096
+    maxTextureSize: 2048
     maxPlaceholderSize: 32
     resizeAlgorithm: 0
     textureFormat: -1

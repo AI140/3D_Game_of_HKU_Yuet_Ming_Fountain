@@ -31,7 +31,8 @@ public class GameHUD : MonoBehaviour
     [Tooltip("Loop the lose FX while the fail panel stays open.")]
     public bool loseFxLoop = true;
 
-    static readonly Color EndCardCream = new Color(249f / 255f, 241f / 255f, 214f / 255f, 0.6f);
+    // Soft pink close to PastelPop coral CTA (button ~244,141,147), lightened for the card.
+    static readonly Color EndCardPink = new Color(252f / 255f, 210f / 255f, 214f / 255f, 0.6f);
     static readonly Color EndCardBlue = new Color(0.72f, 0.86f, 1f, 0.6f);
 
     Canvas _canvas;
@@ -463,12 +464,12 @@ public class GameHUD : MonoBehaviour
         float cardMaxY = cardMinY + cardHNorm;
         float restartY = stackBottom + buttonNorm * 0.5f;
 
-        // End card tint swapped at ShowWin / ShowTimesUp (cream vs intro blue).
+        // End card tint swapped at ShowWin / ShowTimesUp (pink vs intro blue).
         _endCard = CreateSpritePanel(
             _endPanel.transform,
             "EndCard",
             _panelMain,
-            EndCardCream);
+            EndCardPink);
         RectTransform endCardRt = _endCard.GetComponent<RectTransform>();
         endCardRt.anchorMin = new Vector2(0.5f - endCardHalfW, cardMinY);
         endCardRt.anchorMax = new Vector2(0.5f + endCardHalfW, cardMaxY);
@@ -604,10 +605,9 @@ public class GameHUD : MonoBehaviour
             }
             else
             {
-                frameImg.color = new Color(1f, 1f, 1f, 0.02f);
-                Outline outline = frame.AddComponent<Outline>();
-                outline.effectColor = new Color(0.12f, 0.12f, 0.14f, 1f);
-                outline.effectDistance = new Vector2(3.5f, -3.5f);
+                // No frame sprite: keep a layout container only (no Outline ghost border).
+                frameImg.color = new Color(1f, 1f, 1f, 0f);
+                frameImg.enabled = false;
             }
 
             GameObject iconGo = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -969,7 +969,7 @@ public class GameHUD : MonoBehaviour
     void ApplyEndSkin(bool isWin)
     {
         if (_endCardImage != null)
-            _endCardImage.color = isWin ? EndCardCream : EndCardBlue;
+            _endCardImage.color = isWin ? EndCardPink : EndCardBlue;
 
         if (_restartButtonImage == null && _restartButton != null)
             _restartButtonImage = _restartButton.targetGraphic as Image;
