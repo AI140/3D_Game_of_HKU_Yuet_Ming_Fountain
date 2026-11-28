@@ -3,6 +3,7 @@
 [Tt]emp/
 [Oo]bj/
 /Build/
+# Game builds exceed GitHub's 100 MB file limit — keep locally / share via Release or OneDrive
 [Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
