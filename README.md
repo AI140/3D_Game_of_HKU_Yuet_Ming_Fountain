@@ -31,10 +31,10 @@ Build zips exceed GitHub’s **100 MB** git limit, so they are published as **[R
 
 | Platform | Download from Release | How to run |
 | --- | --- | --- |
-| **Windows** | `windows_exe.zip` | Unzip, open the `windows_exe` folder, then run **`Meow's Fountain Scavenger.exe`** |
-| **macOS** | `Meow's Fountain Scavenger.zip` | Unzip, then open **`Meow's Fountain Scavenger.app`** |
+| **Windows** | `Meows-Fountain-Scavenger-Windows.zip` | Unzip, open the `windows_exe` folder, then run **`Meow's Fountain Scavenger.exe`** |
+| **macOS** | `Meows-Fountain-Scavenger-macOS.zip` | Unzip, then open **`Meow's Fountain Scavenger.app`** |
 
-Local copies (not in git): `Builds/Windows/windows_exe.zip`, `Builds/macOS/Meow's Fountain Scavenger.zip`
+Local copies (not in git): `Builds/Windows/Meows-Fountain-Scavenger-Windows.zip`, `Builds/macOS/Meows-Fountain-Scavenger-macOS.zip`
 
 ### Controls (quick)
 
