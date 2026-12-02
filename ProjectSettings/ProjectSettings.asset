@@ -304,7 +304,7 @@ PlayerSettings:
   declareImmCBAsConst: 1
   clonedFromGUID: c0afd0d1d80e3634a9dac47e8a0426ea
   templatePackageId: cn.tuanjie.template.3d@8.1.4
-  templateDefaultScene: Assets/Scenes/SampleScene.scene
+  templateDefaultScene: Assets/Scenes/MainScene.scene
   useCustomMainManifest: 0
   useCustomLauncherManifest: 0
   useCustomMainGradleTemplate: 0
@@ -907,14 +907,14 @@ PlayerSettings:
   apiCompatibilityLevelPerPlatform: {}
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: Final project
+  metroPackageName: Meows-Fountain-Scavenger
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: Final project
+  metroApplicationDescription: Meows-Fountain-Scavenger
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0
