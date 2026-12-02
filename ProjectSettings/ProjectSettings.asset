@@ -907,14 +907,14 @@ PlayerSettings:
   apiCompatibilityLevelPerPlatform: {}
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: Final project
+  metroPackageName: Meows-Fountain-Scavenger
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: Final project
+  metroApplicationDescription: Meows-Fountain-Scavenger
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0
