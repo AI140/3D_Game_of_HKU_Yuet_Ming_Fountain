@@ -70,3 +70,12 @@ InitTestScene*.unity*
 # Screenshots (optional local captures)
 Assets/Screenshots/
 Assets/Screenshots.meta
+
+# Debug / design leftovers (not runtime game content)
+Assets/debug-*.log
+Assets/debug-*.log.meta
+Assets/yueming_drawings/
+Assets/yueming_drawings.meta
+
+# Embedded editor AI tooling (install locally if needed)
+Packages/com.coplaydev.unity-mcp/
