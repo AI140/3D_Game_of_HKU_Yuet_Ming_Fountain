@@ -59,5 +59,5 @@ Local copies (not in git): `Builds/Windows/Meows-Fountain-Scavenger-Windows.zip`
 
 ## Repository Notes
 
-- Scene entry: `Assets/Scenes/SampleScene.scene`
+- Scene entry: `Assets/Scenes/MainScene.scene`
 - Group project for course coursework (HKU campus landmark reconstruction + game loop)
