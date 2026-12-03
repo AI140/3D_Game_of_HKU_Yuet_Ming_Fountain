@@ -116,6 +116,7 @@ public class GameManager : MonoBehaviour
             visibilityCamera = Camera.main;
 
         EnsureBackgroundMusic();
+        EnsureWindowControls();
     }
 
     void EnsureBackgroundMusic()
@@ -130,6 +131,15 @@ public class GameManager : MonoBehaviour
         go.transform.SetParent(transform, false);
         go.AddComponent<AudioSource>();
         go.AddComponent<BackgroundMusic>();
+    }
+
+    void EnsureWindowControls()
+    {
+        if (GetComponent<WindowControls>() != null)
+            return;
+        if (FindObjectOfType<WindowControls>() != null)
+            return;
+        gameObject.AddComponent<WindowControls>();
     }
 
     void Start()
