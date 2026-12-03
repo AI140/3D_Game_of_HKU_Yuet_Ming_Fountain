@@ -117,6 +117,8 @@ public class GameManager : MonoBehaviour
 
         EnsureBackgroundMusic();
         EnsureWindowControls();
+        // Windows DirectX crush vs Mac Metal — must run on a live GameObject path.
+        WindowsLightingFix.EnsureApplied();
     }
 
     void EnsureBackgroundMusic()

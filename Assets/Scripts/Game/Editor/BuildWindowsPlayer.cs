@@ -9,7 +9,8 @@ public static class BuildWindowsPlayer
     public static void Build()
     {
         string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-        string outDir = Path.Combine(projectRoot, "Builds", "Windows");
+        string windowsRoot = Path.Combine(projectRoot, "Builds", "Windows");
+        string outDir = Path.Combine(windowsRoot, "Meow's Fountain Scanvenger - Windows");
         string exePath = Path.Combine(outDir, "Meow's Fountain Scavenger.exe");
 
         if (Directory.Exists(outDir))
